@@ -1,0 +1,239 @@
+// SHARED with Member B: agree before changing. Mirrors BACKEND.md section 5.
+// Fields marked (+) are needed by the UI but are not in the BACKEND.md API contract yet.
+
+export type Category = "ball_bearing" | "v_belt" | "contactor" | "mcb" | "proximity_sensor" | "oil_seal";
+export type SellerType = "dealer" | "repair_shop" | "factory";
+export type Condition = "new" | "used" | "refurbished";
+export type Fulfilment = "deliver" | "pickup";
+export type Specs = Record<string, string | number>;
+
+export interface Part {
+  id: string;
+  name: string;
+  category: Category;
+  brand: string;
+  partNumber: string;
+  specs: Specs;
+}
+
+export interface SellerStock {
+  sellerId: string;
+  name: string;
+  type: SellerType;
+  verified: boolean; // (+)
+  completedOrders: number; // (+)
+  avgResponseMinutes: number; // (+)
+  area: string; // (+)
+  distanceM: number;
+  qty: number;
+  price: number | null; // null = call / lend / swap
+  condition: Condition; // (+)
+  lat: number;
+  lng: number;
+  phone: string;
+  updatedAt: string;
+}
+
+export interface Substitute {
+  part: Part;
+  matchReasons: string[];
+  warnings: string[];
+  sellers: SellerStock[];
+}
+
+export interface SearchResult {
+  part: Part;
+  exact: SellerStock[];
+  substitutes: Substitute[];
+  askNearbyCount: number; // (+) same-category sellers who have not listed the part
+}
+
+export interface Candidate extends Omit<Part, "id"> {
+  partId: string | null;
+  confidence: number;
+}
+
+export type ImageQuality = "good" | "blurry" | "too_dark" | "part_not_visible";
+
+export interface IdentifyResult {
+  identifyId: string;
+  best: Candidate;
+  alternatives: Candidate[];
+  photoUrl: string | null; // (+) signed URL for photoPath
+  source: "gemini" | "cache" | "ocr_fallback";
+  imageQuality: ImageQuality; // (+)
+}
+
+export type RequestStatus = "open" | "accepted" | "delivered" | "expired" | "cancelled";
+export type ResponseStatus = "notified" | "viewed" | "accepted" | "declined" | "too_late";
+/** "listed" sellers have the part in stock. "ask" sellers are asked "Do you have this?" (J1). */
+export type AlertKind = "listed" | "ask";
+
+export interface SellerResponse {
+  sellerId: string;
+  name: string;
+  type: SellerType;
+  area: string;
+  phone: string;
+  lat: number;
+  lng: number;
+  distanceM: number;
+  kind: AlertKind;
+  status: ResponseStatus;
+  offeredPart: Part | null;
+  condition: Condition | null;
+  price: number | null;
+  etaMinutes: number | null;
+  fulfilment: Fulfilment | null;
+  updatedAt: string;
+}
+
+export interface PartRequest {
+  id: string;
+  part: Part | null;
+  description: string | null; // (+) used for unknown parts
+  photoUrl: string | null;
+  machineId: string | null; // (+)
+  machineName: string | null; // (+)
+  allowSubstitutes: boolean;
+  radiusM: number;
+  status: RequestStatus;
+  acceptedSellerId: string | null;
+  breakdownStartedAt: string;
+  createdAt: string;
+  acceptedAt: string | null;
+  resolvedAt: string | null;
+  responses: SellerResponse[];
+}
+
+export interface CreateRequestInput {
+  partId: string | null;
+  description?: string;
+  photoUrl?: string | null;
+  machineId?: string | null;
+  allowSubstitutes: boolean;
+  radiusM: number;
+  breakdownStartedAt: string;
+}
+
+/** What a seller sees. `delivery` stays null until they win (BR-12). */
+export interface IncomingRequest {
+  id: string;
+  kind: AlertKind;
+  part: Part | null;
+  offeredPart: Part | null;
+  description: string | null;
+  area: string;
+  distanceM: number;
+  breakdownStartedAt: string;
+  createdAt: string;
+  state: "new" | "won" | "delivered" | "declined" | "taken" | "closed";
+  price: number | null;
+  etaMinutes: number | null;
+  fulfilment: Fulfilment | null;
+  delivery: { factoryName: string; address: string; contactName: string; phone: string; lat: number; lng: number } | null;
+}
+
+export interface AcceptInput {
+  price: number;
+  etaMinutes: number;
+  fulfilment: Fulfilment;
+  addToStock: boolean;
+}
+
+export interface Machine {
+  id: string;
+  name: string;
+  model: string;
+  location: string;
+  parts: Part[];
+}
+
+/** "seller" = the shop's stock. "factory" = the factory's own spares (Epic H). */
+export type StockScope = "seller" | "factory";
+
+export interface StockInput {
+  qty: number;
+  price: number | null;
+  condition: Condition;
+  minKeep: number;
+  availableToOthers: boolean;
+}
+
+export interface InventoryItem extends StockInput {
+  id: string;
+  part: Part | null;
+  freeText: string | null; // kept when the row did not match the catalog (BR-18)
+  updatedAt: string;
+}
+
+export type ImportField = "name" | "partNumber" | "brand" | "qty" | "price" | "condition" | "ignore";
+export type MatchStatus = "matched" | "check" | "unknown";
+
+export interface ImportRow {
+  raw: string;
+  part: Part | null;
+  status: MatchStatus;
+  qty: number | null;
+  price: number | null;
+  condition: Condition;
+}
+
+export interface ImportPreview {
+  headers: string[];
+  samples: string[]; // first value in each column, shown next to the mapping
+  mapping: ImportField[]; // one per header
+  rows: ImportRow[];
+}
+
+export interface Factory {
+  name: string;
+  area: string;
+  address: string; // (+)
+  contactName: string; // (+)
+  phone: string; // (+)
+  lat: number;
+  lng: number;
+  downtimeCostPerHour: number;
+  typicalWaitHours: number; // (+) BR-9
+}
+
+export interface SellerProfile {
+  name: string;
+  type: SellerType;
+  area: string;
+  address: string; // (+)
+  phone: string;
+  lat: number;
+  lng: number;
+  verified: boolean;
+  telegramConnected: boolean;
+}
+
+export interface Api {
+  identify(input: { photoUrl: string | null; sample?: string }): Promise<IdentifyResult>;
+  getIdentify(id: string): Promise<IdentifyResult>;
+  autocomplete(q: string): Promise<Part[]>;
+  search(input: { partId: string; radiusM: number }): Promise<SearchResult>;
+  listRequests(): Promise<PartRequest[]>;
+  getRequest(id: string): Promise<PartRequest>;
+  createRequest(input: CreateRequestInput): Promise<{ requestId: string; notifiedSellers: number; existing?: boolean }>;
+  cancelRequest(id: string): Promise<void>;
+  markReceived(id: string): Promise<void>;
+  listMachines(): Promise<Machine[]>;
+  getMachine(id: string): Promise<Machine>;
+  getFactory(): Promise<Factory>;
+  saveFactory(f: Factory): Promise<void>;
+  listIncoming(): Promise<IncomingRequest[]>;
+  /** Resolves false when another seller was first or the request is closed. */
+  acceptRequest(id: string, input: AcceptInput): Promise<boolean>;
+  declineRequest(id: string): Promise<void>;
+  listInventory(scope: StockScope): Promise<InventoryItem[]>;
+  addInventory(scope: StockScope, partId: string, input: StockInput): Promise<void>;
+  updateInventory(id: string, input: StockInput): Promise<void>;
+  deleteInventory(id: string): Promise<void>;
+  previewImport(file: File, scope: StockScope, mapping?: ImportField[]): Promise<ImportPreview>;
+  commitImport(scope: StockScope, rows: ImportRow[]): Promise<void>;
+  getSeller(): Promise<SellerProfile>;
+  saveSeller(s: SellerProfile): Promise<void>;
+}
