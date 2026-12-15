@@ -1,5 +1,5 @@
-import { DEMO_FACTORY_ID, DEMO_SELLER_ID, FACTORY, INVENTORY, PARTS, SELLER_PROFILE, SELLERS } from "./data";
-import type { Factory, IdentifyResult, PartRequest, SellerProfile, SellerResponse, StockInput } from "@/lib/types";
+import { DEMO_FACTORY_ID, DEMO_SELLER_ID, FACTORY, INVENTORY, PARTS, SELLER_PROFILE, SELLERS, type MockSeller } from "./data";
+import type { Factory, IdentifyResult, PartRequest, SellerProfile, SellerResponse, Session, StockInput } from "@/lib/types";
 
 /** Browser-only fake database. Kept in localStorage so an engineer tab and a seller tab stay in sync. */
 export interface StockRow extends StockInput {
@@ -16,6 +16,7 @@ export interface MockRequest extends PartRequest {
 }
 interface Db {
   seededAt: number;
+  session?: (Session & { demo: boolean; expiresAt: number }) | null;
   factory: Factory;
   seller: SellerProfile;
   inventory: StockRow[];
@@ -37,22 +38,26 @@ export function distanceM(a: { lat: number; lng: number }, b: { lat: number; lng
   return Math.round(12_742_000 * Math.asin(Math.sqrt(h)));
 }
 
-export function makeResponse(sellerId: string, from: { lat: number; lng: number }, over: Partial<SellerResponse> = {}): SellerResponse {
-  const s = SELLERS.find((x) => x.id === sellerId)!;
+const NO_RECORD = { completedOrders: 0, avgResponseMinutes: null };
+/** Every shop, with the signed-in seller's own details in place of the seeded ones. A shop set up just now has no track record. */
+export const sellers = ({ seller }: Pick<Db, "seller">): MockSeller[] => SELLERS.map((s) => (s.id === DEMO_SELLER_ID ? { ...s, ...seller, ...(!seller.verified && NO_RECORD) } : s));
+
+export function makeResponse(s: MockSeller, from: { lat: number; lng: number }, over: Partial<SellerResponse> = {}): SellerResponse {
   return {
-    sellerId, name: s.name, type: s.type, area: s.area, phone: s.phone, lat: s.lat, lng: s.lng, distanceM: distanceM(from, s), kind: "listed",
+    sellerId: s.id, name: s.name, type: s.type, area: s.area, phone: s.phone, lat: s.lat, lng: s.lng, distanceM: distanceM(from, s), kind: "listed",
     status: "notified", offeredPart: null, condition: null, price: null, etaMinutes: null, fulfilment: null, updatedAt: iso(), ...over,
   };
 }
 
 function seed(): Db {
   const byId = (id: string) => PARTS.find((p) => p.id === id)!;
+  const sellerById = (id: string) => SELLERS.find((s) => s.id === id)!;
   const past = (partId: string, sellerId: string, daysAgo: number, downMin: number, price: number, machineId: string, machineName: string): MockRequest => {
     const start = daysAgo * 24 * HOUR;
     return {
       id: newId(), part: byId(partId), description: null, photoUrl: null, machineId, machineName, allowSubstitutes: true, radiusM: 5000, status: "delivered",
       acceptedSellerId: sellerId, breakdownStartedAt: iso(start), createdAt: iso(start - 3 * MIN), acceptedAt: iso(start - 8 * MIN), resolvedAt: iso(start - downMin * MIN),
-      responses: [makeResponse(sellerId, FACTORY, { status: "accepted", offeredPart: byId(partId), condition: "new", price, etaMinutes: 30, fulfilment: "deliver" })],
+      responses: [makeResponse(sellerById(sellerId), FACTORY, { status: "accepted", offeredPart: byId(partId), condition: "new", price, etaMinutes: 30, fulfilment: "deliver" })],
       factory: FACTORY, own: true, simulate: false,
     };
   };
@@ -60,7 +65,7 @@ function seed(): Db {
   const incoming = (partId: string, kind: "listed" | "ask", minAgo: number, price: number | null): MockRequest => ({
     id: newId(), part: byId(partId), description: null, photoUrl: null, machineId: null, machineName: null, allowSubstitutes: true, radiusM: 5000, status: "open",
     acceptedSellerId: null, breakdownStartedAt: iso((minAgo + 6) * MIN), createdAt: iso(minAgo * MIN), acceptedAt: null, resolvedAt: null,
-    responses: [makeResponse(DEMO_SELLER_ID, other, { kind, offeredPart: kind === "listed" ? byId(partId) : null, price })],
+    responses: [makeResponse(sellerById(DEMO_SELLER_ID), other, { kind, offeredPart: kind === "listed" ? byId(partId) : null, price })],
     factory: other, own: false, simulate: false,
   });
   return {
@@ -84,7 +89,7 @@ export function read(): Db {
   const db = raw ? (JSON.parse(raw) as Db) : null;
   // Reseed weekly so demo stock never ages past the 30-day cut-off.
   if (db && Date.now() - db.seededAt < 7 * 24 * HOUR) return db;
-  const fresh = seed();
+  const fresh: Db = { ...seed(), ...(db && { session: db.session, factory: db.factory, seller: db.seller }) };
   localStorage.setItem(KEY, JSON.stringify(fresh));
   return fresh;
 }
@@ -101,9 +106,23 @@ export function mutate<T>(fn: (db: Db) => T): T {
   return result;
 }
 
+/** Back to the seeded data. Signs out anyone who is not on the demo account, because their setup is gone. */
 export function resetDemo() {
-  localStorage.removeItem(KEY);
-  listeners.forEach((l) => l());
+  const { session } = read();
+  save({ ...seed(), session: session?.demo ? session : null });
+}
+
+const DAY = 24 * HOUR;
+export const startSession = (s: Session, demo = false) =>
+  mutate((db) => {
+    db.session = { ...s, demo, expiresAt: Date.now() + 30 * DAY };
+  });
+
+/** One demo login with both sides, so an engineer tab and a seller tab can be open in the same browser. */
+export function signInDemo() {
+  const old = read().session;
+  if (!old?.demo) mutate((db) => Object.assign(db, { factory: FACTORY, seller: SELLER_PROFILE }));
+  startSession({ name: "Demo account", email: null, factoryId: DEMO_FACTORY_ID, sellerId: DEMO_SELLER_ID }, true);
 }
 
 export function subscribe(cb: () => void) {

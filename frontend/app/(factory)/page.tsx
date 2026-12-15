@@ -6,7 +6,6 @@ import { Bearing } from "@/components/bearing";
 import { Andon, DowntimeMeter, type Lamp } from "@/components/meter";
 import { PartLine } from "@/components/part";
 import { Button, LinkButton, LoadError, Skeleton, Tag, toast } from "@/components/ui";
-import { USE_MOCKS } from "@/lib/api";
 import { setBreakdown, useBreakdown } from "@/lib/breakdown";
 import { partTitle } from "@/lib/format";
 import { useFactory, useRequests } from "@/lib/hooks";
@@ -35,20 +34,17 @@ export default function Home() {
   return (
     <div className="mx-auto max-w-6xl lg:px-8 lg:py-8">
       <section className="on-panel relative isolate overflow-hidden bg-panel text-white lg:rounded-2xl">
-        <Bearing running={lamp === "run"} className="absolute -right-24 -top-12 -z-10 size-72 sm:right-4 sm:top-6 sm:size-80 lg:right-12 lg:top-1/2 lg:size-[25rem] lg:-translate-y-1/2" />
-        <div className="flex min-h-[27rem] flex-col justify-between gap-8 bg-linear-to-r from-panel from-35% to-panel/10 p-5 sm:to-transparent lg:min-h-[30rem] lg:p-10">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-lg font-semibold">{factory.data.name}</p>
-              <p className="text-panel-muted">{factory.data.area}</p>
-            </div>
-            {USE_MOCKS && <Link href="/demo" className="grid min-h-12 place-items-center rounded-control bg-panel/85 px-3 text-sm font-semibold underline underline-offset-4 lg:hidden">{t("demo.badge")}</Link>}
+        <Bearing running={lamp === "run"} className="absolute -right-14 -top-14 -z-10 size-52 md:right-4 md:top-6 md:size-80 lg:-right-24 lg:top-1/2 lg:-translate-y-1/2 xl:right-12 xl:size-[25rem]" />
+        <div className="flex min-h-[24rem] flex-col justify-between gap-20 bg-linear-to-r from-panel from-35% to-panel/10 p-5 md:to-transparent lg:min-h-[30rem] lg:p-10">
+          <div className="max-w-48 md:max-w-none">
+            <p className="text-lg font-semibold">{factory.data.name}</p>
+            <p className="text-panel-muted">{factory.data.area}</p>
           </div>
-          <div className="flex flex-col gap-6 lg:max-w-lg">
+          <div className="flex flex-col gap-6 lg:max-w-md">
             <div>
-              <div className="flex items-center gap-3">
-                <Andon lit={lamp} />
-                <h1 className="display max-w-[11ch] text-[2.75rem] lg:text-6xl">{t(`home.${lamp}`)}</h1>
+              <div className="flex items-center gap-4">
+                <Andon tall lit={lamp} />
+                <h1 className="display text-[2.75rem] lg:text-6xl">{t(`home.${lamp}`)}</h1>
               </div>
               {since && <div className="mt-5"><DowntimeMeter startedAt={since} perHour={factory.data.downtimeCostPerHour} /></div>}
             </div>

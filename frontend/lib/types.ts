@@ -22,7 +22,7 @@ export interface SellerStock {
   type: SellerType;
   verified: boolean; // (+)
   completedOrders: number; // (+)
-  avgResponseMinutes: number; // (+)
+  avgResponseMinutes: number | null; // (+) null until the seller has answered a request
   area: string; // (+)
   distanceM: number;
   qty: number;
@@ -210,7 +210,29 @@ export interface SellerProfile {
   telegramConnected: boolean;
 }
 
+/**
+ * Who is signed in (+). Mirrors `profiles`: one login can hold a factory, a shop, or both.
+ * With neither, the person is new and goes to /welcome.
+ */
+export interface Session {
+  name: string;
+  email: string | null;
+  factoryId: string | null;
+  sellerId: string | null;
+}
+
+export type NewProfile =
+  | { role: "engineer"; factory: Factory }
+  | { role: "seller"; seller: Omit<SellerProfile, "verified" | "telegramConnected"> };
+
 export interface Api {
+  /** Null when nobody is signed in. */
+  getSession(): Promise<Session | null>;
+  /** `next` is the page to open afterwards. The real one leaves the app for Google and comes back. */
+  signInWithGoogle(next: string): Promise<void>;
+  /** First-time setup. Also used to add the second side to a login. */
+  createProfile(input: NewProfile): Promise<void>;
+  signOut(): Promise<void>;
   identify(input: { photoUrl: string | null; sample?: string }): Promise<IdentifyResult>;
   getIdentify(id: string): Promise<IdentifyResult>;
   autocomplete(q: string): Promise<Part[]>;

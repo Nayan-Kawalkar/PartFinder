@@ -55,9 +55,16 @@
   color: var(--color-ink);
   &::placeholder { color: #66728b; }
   &[aria-invalid="true"] { border-color: var(--color-stop); }
+  &:is(select) {
+    appearance: none;
+    padding-right: 2.75rem;
+    background: var(--color-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234b5873' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 0.75rem center / 1.25rem;
+    text-overflow: ellipsis;
+  }
 }
 
-@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+/* Moves only. Urgent requests must never be invisible while waiting for an animation to run. */
+@keyframes rise { from { transform: translateY(10px); } }
 @keyframes sheet-in { from { transform: translateY(100%); } }
 @keyframes modal-in { from { opacity: 0; transform: translateY(16px); } }
 @keyframes scan { 0%, 100% { top: 6%; } 50% { top: 92%; } }

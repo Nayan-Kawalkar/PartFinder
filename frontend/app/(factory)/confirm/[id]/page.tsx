@@ -45,7 +45,7 @@ export default function ConfirmPage() {
         <>
           <PartSearch autoFocus onPick={(p) => router.push(`/results/${p.id}`)} />
           <UnknownPart photoUrl={data.photoUrl} />
-          <Button variant="ghost" className="self-start" onClick={() => setNone(false)}>{t("confirm.backToMatches")}</Button>
+          <Button variant="ghost" className="-ml-4 self-start" onClick={() => setNone(false)}>{t("confirm.backToMatches")}</Button>
         </>
       ) : (
         <>
@@ -65,7 +65,7 @@ export default function ConfirmPage() {
                 </label>
               ))}
             </div>
-            <Button variant="ghost" className="mt-2" onClick={() => setNone(true)}>{t("confirm.none")}</Button>
+            <Button variant="ghost" className="-ml-4 mt-2" onClick={() => setNone(true)}>{t("confirm.none")}</Button>
           </fieldset>
           {USE_MOCKS && <p className="text-[0.9375rem] text-muted">{t("demo.ai")}</p>}
           <div className="sticky bottom-0 -mx-4 flex gap-3 border-t border-line bg-paper p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:mx-0 sm:px-0">

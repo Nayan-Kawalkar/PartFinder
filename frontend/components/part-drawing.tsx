@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import type { Category, Specs } from "@/lib/types";
 
 const line = { fill: "none", stroke: "currentColor", strokeWidth: 1.75 } as const;
@@ -28,23 +29,28 @@ function Ring({ inner, outer, balls }: { inner: number; outer: number; balls: bo
           })}
         </>
       ) : <circle {...thin} cx={cx} cy={cy} r={r + 4} strokeDasharray="3 2" />}
-      <path {...thin} strokeDasharray="9 3 2 3" d={`M${cx - 58} ${cy}H${cx + 58}M${cx} 4V116`} />
+      <path className="dims" {...thin} strokeDasharray="9 3 2 3" d={`M${cx - 58} ${cy}H${cx + 58}M${cx} 4V116`} />
       <text x={cx} y={cy - 4} textAnchor="middle" fontSize="12" fontWeight="600" fill="currentColor" stroke="var(--color-surface)" strokeWidth="4" paintOrder="stroke">⌀{inner}</text>
       <Dim x1={cx - R} x2={cx + R} y={125} from={64} label={`⌀${outer} mm`} />
     </>
   );
 }
 
-export function PartDrawing({ category, specs, className }: { category: Category; specs: Specs; className?: string }) {
+/** Square crops around the part itself, for small sizes where dimensions are unreadable. */
+const THUMB: Record<Category, string> = {
+  ball_bearing: "47 2 116 116", oil_seal: "47 2 116 116", contactor: "47 2 116 116", mcb: "47 2 116 116", v_belt: "12 -30 176 176", proximity_sensor: "27 -30 176 176",
+};
+
+export function PartDrawing({ category, specs, className, thumb }: { category: Category; specs: Specs; className?: string; thumb?: boolean }) {
   const n = (k: string) => Number(specs[k]);
   return (
-    <svg viewBox="0 0 210 142" className={className} aria-hidden style={{ fontFamily: "var(--font-display)" }}>
+    <svg viewBox={thumb ? THUMB[category] : "0 0 210 142"} className={clsx(className, thumb && "[&_.dims]:hidden [&_text]:hidden")} aria-hidden style={{ fontFamily: "var(--font-display)" }}>
       {category === "ball_bearing" && <Ring inner={n("inner_dia_mm")} outer={n("outer_dia_mm")} balls />}
       {category === "oil_seal" && <Ring inner={n("shaft_dia_mm")} outer={n("bore_dia_mm")} balls={false} />}
       {category === "v_belt" && (
         <>
           <path {...line} d="M55 22H145A36 36 0 0 1 145 94H55A36 36 0 0 1 55 22Z" /><path {...line} d="M55 32H145A26 26 0 0 1 145 84H55A26 26 0 0 1 55 32Z" />
-          <path {...thin} strokeDasharray="9 3 2 3" d="M8 58H192M55 12V104M145 12V104" />
+          <path className="dims" {...thin} strokeDasharray="9 3 2 3" d="M8 58H192M55 12V104M145 12V104" />
           <path {...line} fill="var(--color-surface)" d="M84 46h32l-6 22H90z" />
           <text x="100" y="62" textAnchor="middle" fontSize="14" fontWeight="600" fill="currentColor">{specs.section}</text>
           <Dim x1={19} x2={181} y={118} from={62} label={`${specs.length_mm} mm`} />

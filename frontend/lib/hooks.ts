@@ -24,6 +24,7 @@ export const useOnline = () => useSyncExternalStore(subscribeOnline, () => navig
 // When wiring it: subscribe to INSERT *and* UPDATE on `responses`, because a seller's answer updates an existing row.
 const live = USE_MOCKS ? false : 2000;
 
+export const useSession = () => useQuery({ queryKey: ["session"], queryFn: api.getSession });
 export const useFactory = () => useQuery({ queryKey: ["factory"], queryFn: api.getFactory });
 export const useSeller = () => useQuery({ queryKey: ["seller"], queryFn: api.getSeller });
 export const useMachines = () => useQuery({ queryKey: ["machines"], queryFn: api.listMachines });

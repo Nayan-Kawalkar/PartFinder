@@ -33,7 +33,7 @@ export const PARTS: Part[] = [
 
 export interface MockSeller {
   id: string; name: string; type: SellerType; area: string; lat: number; lng: number; phone: string;
-  verified: boolean; completedOrders: number; avgResponseMinutes: number; categories: Category[];
+  verified: boolean; completedOrders: number; avgResponseMinutes: number | null; categories: Category[];
 }
 const seller = (n: number, name: string, type: SellerType, area: string, lat: number, lng: number, verified: boolean, completedOrders: number, avgResponseMinutes: number, categories: Category[]): MockSeller =>
   ({ id: `s${n}`, name, type, area, lat, lng, phone: `+91 00000 000${String(n).padStart(2, "0")}`, verified, completedOrders, avgResponseMinutes, categories });

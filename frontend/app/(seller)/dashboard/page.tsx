@@ -1,10 +1,11 @@
 "use client";
 import { useMutation } from "@tanstack/react-query";
-import { CircleHelp, MapPin, Navigation, Phone, Send, TimerOff } from "lucide-react";
+import { ChevronRight, CircleHelp, MapPin, Navigation, Phone, Send, TimerOff } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { PartLine } from "@/components/part";
 import { Page } from "@/components/shell";
-import { Button, buttonClass, Choice, Field, LinkButton, LoadError, Sheet, Skeleton, Switch, Tag, toast } from "@/components/ui";
+import { Button, buttonClass, Choice, Field, LoadError, Sheet, Skeleton, Switch, Tag, toast } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ago, clock, directionsLink, km, partTitle, rupees, telLink } from "@/lib/format";
 import { useIncoming, useNow, useSeller } from "@/lib/hooks";
@@ -35,10 +36,9 @@ export default function DashboardPage() {
   return (
     <Page wide title={seller.data.name} intro={seller.data.area}>
       {!seller.data.telegramConnected && (
-        <div className="flex flex-col gap-3 rounded-card bg-[#ffd98a] p-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="flex items-center gap-3 font-semibold"><Send className="size-6 shrink-0" aria-hidden />{t("telegram.banner")}</p>
-          <LinkButton href="/dashboard/profile" variant="panel">{t("telegram.connect")}</LinkButton>
-        </div>
+        <Link href="/dashboard/profile" className="flex items-center gap-3 rounded-card bg-[#ffd98a] p-4 font-semibold transition-colors hover:bg-[#ffcf6b]">
+          <Send className="size-6 shrink-0" aria-hidden /><span className="flex-1">{t("telegram.banner")}</span><ChevronRight className="shrink-0" aria-hidden />
+        </Link>
       )}
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-8">
@@ -105,7 +105,7 @@ function NewRequest({ r, onAccept }: { r: IncomingRequest; onAccept: () => void 
         <p className="flex items-center gap-2 text-muted">
           <MapPin className="size-5 shrink-0" aria-hidden />{t("seller.away", { area: r.area, km: km(r.distanceM) })} · {ago(r.createdAt, now)}
         </p>
-        <div className="grid grid-cols-[1fr_2fr] gap-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3">
           <Button big variant="outline" className="px-2" busy={decline.isPending} onClick={() => decline.mutate()}>{ask ? t("seller.no") : t("seller.decline")}</Button>
           <Button big variant="ok" className="px-2" onClick={onAccept}>{ask ? t("seller.haveIt") : t("seller.accept")}</Button>
         </div>
@@ -148,6 +148,7 @@ function AcceptForm({ r, done }: { r: IncomingRequest; done: () => void }) {
   const [price, setPrice] = useState(r.price ? String(r.price) : "");
   const [eta, setEta] = useState(30);
   const [fulfilment, setFulfilment] = useState<Fulfilment>("deliver");
+  const part = r.offeredPart ?? r.part;
   const canAdd = r.kind === "ask" && !!r.part;
   const [addToStock, setAdd] = useState(canAdd);
   const [tried, setTried] = useState(false);
@@ -170,6 +171,7 @@ function AcceptForm({ r, done }: { r: IncomingRequest; done: () => void }) {
         if (!error) accept.mutate();
       }}
     >
+      {part ? <PartLine part={part} /> : <p className="text-lg font-semibold">{r.description}</p>}
       <Choice label={t("accept.how")} value={fulfilment} onChange={setFulfilment} options={[{ value: "deliver", label: t("fulfil.deliver") }, { value: "pickup", label: t("fulfil.pickup") }]} />
       <Choice label={fulfilment === "deliver" ? t("accept.etaDeliver") : t("accept.etaPickup")} value={eta} onChange={setEta} options={ETAS.map((n) => ({ value: n, label: n < 60 ? t("time.min", { n }) : t("time.hour", { n: n / 60 }) }))} />
       <Field label={t("accept.price")} hint={t("price.gst")} error={tried ? error : undefined}>

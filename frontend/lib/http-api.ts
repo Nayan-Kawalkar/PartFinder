@@ -1,4 +1,5 @@
-import type { Api } from "./types";
+import { SignedOutError } from "./session";
+import type { Api, Session } from "./types";
 
 // Paths from BACKEND.md section 5 where they exist. The ones marked (+) still need agreeing with Member B.
 async function call<T>(path: string, method = "GET", body?: unknown): Promise<T> {
@@ -8,6 +9,7 @@ async function call<T>(path: string, method = "GET", body?: unknown): Promise<T>
     headers: body && !form ? { "Content-Type": "application/json" } : undefined,
     body: form ? body : body ? JSON.stringify(body) : undefined,
   });
+  if (res.status === 401) throw new SignedOutError();
   if (!res.ok) {
     const data = await res.json().catch(() => null);
     throw new Error(data?.error?.message ?? `Request failed (${res.status})`);
@@ -16,6 +18,13 @@ async function call<T>(path: string, method = "GET", body?: unknown): Promise<T>
 }
 
 export const httpApi: Api = {
+  getSession: () => call<Session>("/me").catch((e) => { if (e instanceof SignedOutError) return null; throw e; }), // (+)
+  // (+) GET starts Supabase signInWithOAuth on the server. The callback redirects to `next`, or to /login?error=1 if it fails.
+  // Check `next` there too (see safeNext): it arrives from the address bar.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- an API route that leaves for Google
+  async signInWithGoogle(next) { window.location.assign(`/api/auth/google?next=${encodeURIComponent(next)}`); },
+  createProfile: (input) => call("/profile", "POST", input), // (+) the server sets the role, and must refuse "admin"
+  signOut: () => call("/auth/signout", "POST"), // (+)
   async identify({ photoUrl }) {
     const form = new FormData();
     if (photoUrl) form.set("image", await (await fetch(photoUrl)).blob(), "part.jpg");

@@ -25,7 +25,7 @@ export function RatingPlate({ part, media, children }: { part: Identity; media?:
           {media ?? <PartDrawing category={part.category} specs={part.specs} className="w-full p-2" />}
         </div>
       </div>
-      <dl className="grid grid-cols-2 border-t-2 border-ink sm:grid-cols-3">
+      <dl className="grid grid-cols-2 overflow-hidden border-t-2 border-ink sm:grid-cols-3">
         {Object.entries(part.specs).map(([k, v]) => (
           <div key={k} className="-mb-px -mr-px border-b border-r border-line px-4 py-2">
             <dt className="text-sm text-muted">{specLabel(k)}</dt>
@@ -58,7 +58,7 @@ export function Confidence({ value }: { value: number }) {
 export function PartLine({ part }: { part: Identity }) {
   return (
     <span className="flex min-w-0 items-center gap-3 text-left">
-      <PartDrawing category={part.category} specs={part.specs} className="w-16 shrink-0 text-brand [&_.dims]:hidden [&_text]:hidden" />
+      <PartDrawing thumb category={part.category} specs={part.specs} className="size-12 shrink-0 text-brand" />
       <span className="min-w-0">
         <span className="display block text-xl [overflow-wrap:anywhere]">{partTitle(part)}</span>
         <span className="block text-[0.9375rem] text-muted">{part.name}</span>

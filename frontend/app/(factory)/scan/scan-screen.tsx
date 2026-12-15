@@ -70,7 +70,7 @@ function PhotoTab({ onNumber }: { onNumber: () => void }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="relative grid aspect-4/3 max-h-[46dvh] w-full place-items-center overflow-hidden rounded-card bg-panel text-white">
+      <div className="relative grid aspect-4/3 max-h-[38dvh] w-full place-items-center overflow-hidden rounded-card bg-panel text-white">
         {/* eslint-disable-next-line @next/next/no-img-element -- local data URL, nothing for next/image to optimise */}
         {photo ? <img src={photo} alt={t("scan.photoAlt")} className="size-full object-contain" /> : (
           <div className="flex max-w-xs flex-col items-center gap-3 p-6 text-center">
@@ -110,11 +110,11 @@ function PhotoTab({ onNumber }: { onNumber: () => void }) {
           <div className="grid grid-cols-3 gap-2">
             {SAMPLES.map((s) => (
               <button key={s.id} type="button" disabled={identify.isPending} onClick={() => identify.mutate({ photoUrl: null, sample: s.id })} className="flex flex-col items-center gap-1 rounded-card bg-surface p-2 pb-3 font-semibold text-brand hover:bg-brand-soft disabled:opacity-50">
-                <PartDrawing category={s.category} specs={s.specs} className="w-full" />{t(`sample.${s.id as "bearing" | "belt" | "contactor"}`)}
+                <PartDrawing category={s.category} specs={s.specs} className="w-full sm:max-h-28" />{t(`sample.${s.id as "bearing" | "belt" | "contactor"}`)}
               </button>
             ))}
           </div>
-          <Button variant="ghost" className="self-start" disabled={identify.isPending} onClick={() => identify.mutate({ photoUrl: null, sample: "blurry" })}>{t("sample.blurry")}</Button>
+          <Button variant="ghost" className="-ml-4 -mt-2 self-start" disabled={identify.isPending} onClick={() => identify.mutate({ photoUrl: null, sample: "blurry" })}>{t("sample.blurry")}</Button>
         </section>
       )}
     </div>
