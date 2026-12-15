@@ -1,0 +1,66 @@
+"use client";
+import "leaflet/dist/leaflet.css";
+import L from "leaflet";
+import { useEffect } from "react";
+import { Circle, MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { t } from "@/lib/i18n";
+import type { MapProps, PickerProps } from "./map";
+
+const FACTORY_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="display:inline;vertical-align:-2px;margin-right:4px"><path d="M2 22V10l6 4v-4l6 4V3h6v19z"/></svg>';
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const pin = (tone: string, label: string, active = false, factory = false) =>
+  L.divIcon({ className: "", iconSize: [0, 0], html: `<div class="pin pin-${tone}${active ? " pin-active" : ""}"><b${factory ? ' style="border-radius:2px"' : ""}>${factory ? FACTORY_ICON : ""}${esc(label)}</b><i></i></div>` });
+const here = L.divIcon({ className: "", iconSize: [0, 0], html: '<div class="here"></div>' }); // a dot, so it never hides a seller next door
+const radar = L.divIcon({ className: "", iconSize: [0, 0], html: '<div class="radar"><span></span><span></span></div>' });
+
+function Fit({ lat, lng, radiusM }: { lat: number; lng: number; radiusM: number }) {
+  const map = useMap();
+  useEffect(() => {
+    const fit = () => {
+      map.invalidateSize();
+      map.fitBounds(L.latLng(lat, lng).toBounds(radiusM * 2), { animate: false, padding: [4, 4] });
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(map.getContainer());
+    return () => watch.disconnect();
+  }, [map, lat, lng, radiusM]);
+  return null;
+}
+
+const Tiles = () => <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' />;
+
+export function SellerMapInner({ center, radiusM, pins, activeId, onSelect, searching }: MapProps) {
+  return (
+    <MapContainer center={[center.lat, center.lng]} zoom={12} scrollWheelZoom zoomSnap={0.25}>
+      <Tiles />
+      <Fit lat={center.lat} lng={center.lng} radiusM={radiusM} />
+      <Circle center={[center.lat, center.lng]} radius={radiusM} pathOptions={{ color: "#1e3a8a", weight: 2, dashArray: "6 6", fillOpacity: 0.05 }} interactive={false} />
+      {searching && <Marker position={[center.lat, center.lng]} icon={radar} interactive={false} keyboard={false} />}
+      <Marker position={[center.lat, center.lng]} icon={here} title={t("map.you")} zIndexOffset={-100} />
+      {pins.map((p) => (
+        <Marker key={p.id} position={[p.lat, p.lng]} icon={pin(p.tone, p.label, p.id === activeId, p.factory)} title={p.name} zIndexOffset={p.id === activeId ? 1000 : 0} eventHandlers={{ click: () => onSelect?.(p.id) }} />
+      ))}
+    </MapContainer>
+  );
+}
+
+function Clicks({ onChange }: Pick<PickerProps, "onChange">) {
+  useMapEvents({ click: (e) => onChange({ lat: e.latlng.lat, lng: e.latlng.lng }) });
+  return null;
+}
+function Follow({ lat, lng }: { lat: number; lng: number }) {
+  const map = useMap();
+  useEffect(() => { map.panTo([lat, lng]); }, [map, lat, lng]);
+  return null;
+}
+export function PickerInner({ value, onChange }: PickerProps) {
+  return (
+    <MapContainer center={[value.lat, value.lng]} zoom={14}>
+      <Tiles />
+      <Clicks onChange={onChange} />
+      <Follow {...value} />
+      <Marker position={[value.lat, value.lng]} icon={pin("factory", t("map.here"))} draggable title={t("map.here")} eventHandlers={{ dragend: (e) => { const p = (e.target as L.Marker).getLatLng(); onChange({ lat: p.lat, lng: p.lng }); } }} />
+    </MapContainer>
+  );
+}

@@ -1,0 +1,28 @@
+"use client";
+import { useState } from "react";
+import { t } from "@/lib/i18n";
+import { useSendRequest } from "@/lib/use-send-request";
+import { Button, Field, Sheet } from "./ui";
+
+/** Last resort when nothing in the catalog fits: ask nearby sellers with a photo and a description. */
+export function UnknownPart({ photoUrl = null }: { photoUrl?: string | null }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const send = useSendRequest();
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+        <p className="text-muted">{t("unknown.ask")}</p>
+        <Button variant="outline" onClick={() => setOpen(true)}>{t("unknown.describe")}</Button>
+      </div>
+      <Sheet open={open} onClose={() => setOpen(false)} title={t("unknown.title")}>
+        <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); send.mutate({ partId: null, description: text.trim(), photoUrl, allowSubstitutes: true, radiusM: 5000 }); }}>
+          <Field label={t("unknown.label")} hint={t("unknown.hint")}>
+            <textarea className="field min-h-28" value={text} onChange={(e) => setText(e.target.value)} maxLength={300} required minLength={5} />
+          </Field>
+          <Button type="submit" variant="urgent" big full busy={send.isPending} disabled={text.trim().length < 5}>{t("unknown.send")}</Button>
+        </form>
+      </Sheet>
+    </>
+  );
+}
