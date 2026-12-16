@@ -107,7 +107,7 @@ function Live({ request: r, factory, winner }: { request: PartRequest; factory: 
           <ul aria-live="polite" className="divide-y divide-line overflow-hidden rounded-card bg-surface">
             {[...r.responses].sort((a, b) => order[a.status] - order[b.status] || a.distanceM - b.distanceM).map((s) => <Reply key={s.sellerId} s={s} />)}
           </ul>
-          {(open || accepted) && <Button variant="danger" className="self-start" onClick={() => setConfirmCancel(true)}>{t("request.cancel")}</Button>}
+          {(open || accepted) && <Button variant="danger" className="-ml-4 self-start" onClick={() => setConfirmCancel(true)}>{t("request.cancel")}</Button>}
         </section>
       </div>
 

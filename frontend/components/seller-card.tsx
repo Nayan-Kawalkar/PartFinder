@@ -44,9 +44,9 @@ export function SellerCard({ seller: s, part, area, active, onSelect }: { seller
         <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[0.9375rem]">
           <span className={clsx("inline-flex items-center gap-1 font-semibold", s.verified ? "text-ok" : "text-warn")}>{s.verified && <BadgeCheck className="size-[1.125rem]" aria-hidden />}{s.verified ? t("trust.verified") : t("trust.unverified")}</span>
           <span>{t("trust.orders", { n: s.completedOrders })}</span>
-          <span>{t("trust.replies", { n: s.avgResponseMinutes })}</span>
+          {s.avgResponseMinutes !== null && <span>{t("trust.replies", { n: s.avgResponseMinutes })}</span>}
         </span>
-        <span className="text-[0.9375rem] text-muted">{isStale(s.updatedAt) ? t("stock.stale", { ago: ago(s.updatedAt) }) : t("stock.updated", { ago: ago(s.updatedAt) })}</span>
+        <span className={clsx("text-[0.9375rem]", isStale(s.updatedAt) ? "font-semibold text-warn" : "text-muted")}>{isStale(s.updatedAt) ? t("stock.stale", { ago: ago(s.updatedAt) }) : t("stock.updated", { ago: ago(s.updatedAt) })}</span>
       </button>
       <div className="px-4 pb-4"><ContactButtons phone={s.phone} part={part} area={area} /></div>
     </li>

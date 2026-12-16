@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent } from "react";
 import { DowntimeMeter } from "@/components/meter";
 import { PartDrawing } from "@/components/part-drawing";
+import { Photo } from "@/components/photo";
 import { PartSearch } from "@/components/part";
 import { QrScanner } from "@/components/qr-scanner";
 import { Page } from "@/components/shell";
@@ -15,10 +16,11 @@ import { setBreakdown, useBreakdown } from "@/lib/breakdown";
 import { useFactory, useMachines } from "@/lib/hooks";
 import { t } from "@/lib/i18n";
 import { compressPhoto } from "@/lib/photo";
-import type { Category, Specs } from "@/lib/types";
+import type { Category, SampleId, Specs } from "@/lib/types";
+import { SAMPLE_PHOTOS } from "@/mocks/photos";
 
 export type ScanTab = "photo" | "number" | "qr";
-const SAMPLES: { id: string; category: Category; specs: Specs }[] = [
+const SAMPLES: { id: Exclude<SampleId, "blurry">; category: Category; specs: Specs }[] = [
   { id: "bearing", category: "ball_bearing", specs: { inner_dia_mm: 25, outer_dia_mm: 52 } },
   { id: "belt", category: "v_belt", specs: { section: "B", length_mm: 1321 } },
   { id: "contactor", category: "contactor", specs: { rated_current_a: 25, coil_voltage: "24VDC" } },
@@ -61,6 +63,8 @@ function PhotoTab({ onNumber }: { onNumber: () => void }) {
   const router = useRouter();
   const [photo, setPhoto] = useState<string | null>(null);
   const identify = useMutation({ mutationFn: api.identify, onSuccess: (r) => router.push(`/confirm/${r.identifyId}`) });
+  const trySample = (sample: SampleId) => identify.mutate({ photoUrl: SAMPLE_PHOTOS[sample] ?? null, sample });
+  const preview = (identify.isPending && identify.variables.photoUrl) || photo;
   const pick = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -70,9 +74,8 @@ function PhotoTab({ onNumber }: { onNumber: () => void }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="relative grid aspect-4/3 max-h-[46dvh] w-full place-items-center overflow-hidden rounded-card bg-panel text-white">
-        {/* eslint-disable-next-line @next/next/no-img-element -- local data URL, nothing for next/image to optimise */}
-        {photo ? <img src={photo} alt={t("scan.photoAlt")} className="size-full object-contain" /> : (
+      <div className="relative grid aspect-4/3 max-h-[38dvh] w-full place-items-center overflow-hidden rounded-card bg-panel text-white">
+        {preview ? <Photo src={preview} alt={t("scan.photoAlt")} className="size-full object-contain" /> : (
           <div className="flex max-w-xs flex-col items-center gap-3 p-6 text-center">
             <ScanSearch className="size-14 text-panel-muted" strokeWidth={1.25} aria-hidden />
             <p className="text-lg font-semibold">{t("scan.tip")}</p>
@@ -109,12 +112,12 @@ function PhotoTab({ onNumber }: { onNumber: () => void }) {
           <p className="text-muted">{t("scan.samples")}</p>
           <div className="grid grid-cols-3 gap-2">
             {SAMPLES.map((s) => (
-              <button key={s.id} type="button" disabled={identify.isPending} onClick={() => identify.mutate({ photoUrl: null, sample: s.id })} className="flex flex-col items-center gap-1 rounded-card bg-surface p-2 pb-3 font-semibold text-brand hover:bg-brand-soft disabled:opacity-50">
-                <PartDrawing category={s.category} specs={s.specs} className="w-full" />{t(`sample.${s.id as "bearing" | "belt" | "contactor"}`)}
+              <button key={s.id} type="button" disabled={identify.isPending} onClick={() => trySample(s.id)} className="flex flex-col items-center gap-1 rounded-card bg-surface p-2 pb-3 font-semibold text-brand hover:bg-brand-soft disabled:opacity-50">
+                <Photo src={SAMPLE_PHOTOS[s.id]} alt="" className="aspect-[210/142] w-full rounded-control object-cover sm:max-h-28" fallback={<PartDrawing category={s.category} specs={s.specs} className="w-full sm:max-h-28" />} />{t(`sample.${s.id}`)}
               </button>
             ))}
           </div>
-          <Button variant="ghost" className="self-start" disabled={identify.isPending} onClick={() => identify.mutate({ photoUrl: null, sample: "blurry" })}>{t("sample.blurry")}</Button>
+          <Button variant="ghost" className="-ml-4 -mt-2 self-start" disabled={identify.isPending} onClick={() => trySample("blurry")}>{t("sample.blurry")}</Button>
         </section>
       )}
     </div>

@@ -12,11 +12,11 @@ const LAMPS: { id: Lamp; on: string }[] = [
 ];
 
 /** Andon light tower, as mounted on production machines. Always shown next to a text status. */
-export function Andon({ lit }: { lit: Lamp }) {
+export function Andon({ lit, tall }: { lit: Lamp; tall?: boolean }) {
   return (
-    <span aria-hidden className="flex w-4 shrink-0 flex-col gap-0.5 rounded-[4px] bg-black/40 p-0.5">
+    <span aria-hidden className={clsx("flex shrink-0 flex-col bg-black/40", tall ? "w-6 gap-1 self-stretch rounded-[6px] p-1" : "w-4 gap-0.5 rounded-[4px] p-0.5")}>
       {LAMPS.map((l) => (
-        <span key={l.id} className={clsx("h-3.5 rounded-[2px]", l.id === lit ? l.on : "bg-white/12", l.id === lit && lit === "stop" && "animate-[lamp_1.4s_ease-in-out_infinite]")} />
+        <span key={l.id} className={clsx("rounded-[2px]", tall ? "flex-1" : "h-3.5", l.id === lit ? l.on : "bg-white/12", l.id === lit && lit === "stop" && "animate-[lamp_1.4s_ease-in-out_infinite]")} />
       ))}
     </span>
   );

@@ -1,15 +1,17 @@
 "use client";
 import { useMutation } from "@tanstack/react-query";
-import { CircleHelp, MapPin, Navigation, Phone, Send, TimerOff } from "lucide-react";
+import { ChevronRight, CircleHelp, MapPin, Navigation, Phone, Send, TimerOff } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { PartLine } from "@/components/part";
+import { Photo } from "@/components/photo";
 import { Page } from "@/components/shell";
-import { Button, buttonClass, Choice, Field, LinkButton, LoadError, Sheet, Skeleton, Switch, Tag, toast } from "@/components/ui";
+import { Button, buttonClass, Choice, Field, LoadError, Sheet, Skeleton, Switch, Tag, toast } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ago, clock, directionsLink, km, partTitle, rupees, telLink } from "@/lib/format";
 import { useIncoming, useNow, useSeller } from "@/lib/hooks";
 import { t } from "@/lib/i18n";
-import type { Fulfilment, IncomingRequest } from "@/lib/types";
+import type { Fulfilment, IncomingRequest, Part } from "@/lib/types";
 import { priceError } from "@/lib/validate";
 
 export default function DashboardPage() {
@@ -35,10 +37,9 @@ export default function DashboardPage() {
   return (
     <Page wide title={seller.data.name} intro={seller.data.area}>
       {!seller.data.telegramConnected && (
-        <div className="flex flex-col gap-3 rounded-card bg-[#ffd98a] p-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="flex items-center gap-3 font-semibold"><Send className="size-6 shrink-0" aria-hidden />{t("telegram.banner")}</p>
-          <LinkButton href="/dashboard/profile" variant="panel">{t("telegram.connect")}</LinkButton>
-        </div>
+        <Link href="/dashboard/profile" className="flex items-center gap-3 rounded-card bg-[#ffd98a] p-4 font-semibold transition-colors hover:bg-[#ffcf6b]">
+          <Send className="size-6 shrink-0" aria-hidden /><span className="flex-1">{t("telegram.banner")}</span><ChevronRight className="shrink-0" aria-hidden />
+        </Link>
       )}
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-8">
@@ -86,6 +87,17 @@ export default function DashboardPage() {
   );
 }
 
+/** The part a factory needs. One that is not in the catalog has only the engineer's words and photo, shown uncropped so the markings can be read. */
+function Wanted({ r, part }: { r: IncomingRequest; part: Part | null }) {
+  if (part) return <PartLine photo part={part} />;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-lg font-semibold">{r.description}</p>
+      <Photo src={r.photoUrl} alt={t("scan.photoAlt")} className="max-h-56 w-full rounded-control bg-paper object-contain" />
+    </div>
+  );
+}
+
 function NewRequest({ r, onAccept }: { r: IncomingRequest; onAccept: () => void }) {
   const now = useNow();
   const decline = useMutation({ mutationFn: () => api.declineRequest(r.id), onError: () => toast(t("ui.error"), "stop") });
@@ -98,14 +110,14 @@ function NewRequest({ r, onAccept }: { r: IncomingRequest; onAccept: () => void 
       </div>
       <div className="flex flex-col gap-4 p-4">
         {ask && <p className="flex items-center gap-2 font-semibold text-brand"><CircleHelp className="size-5" aria-hidden />{t("seller.doYouHave")}</p>}
-        {r.part ? <PartLine part={r.part} /> : <p className="text-lg font-semibold">{r.description}</p>}
+        <Wanted r={r} part={r.part} />
         {r.offeredPart && r.offeredPart.id !== r.part?.id && (
           <p className="rounded-control bg-warn-soft p-3 font-semibold text-warn">{t("seller.yourSubstitute", { part: partTitle(r.offeredPart) })}</p>
         )}
         <p className="flex items-center gap-2 text-muted">
           <MapPin className="size-5 shrink-0" aria-hidden />{t("seller.away", { area: r.area, km: km(r.distanceM) })} · {ago(r.createdAt, now)}
         </p>
-        <div className="grid grid-cols-[1fr_2fr] gap-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3">
           <Button big variant="outline" className="px-2" busy={decline.isPending} onClick={() => decline.mutate()}>{ask ? t("seller.no") : t("seller.decline")}</Button>
           <Button big variant="ok" className="px-2" onClick={onAccept}>{ask ? t("seller.haveIt") : t("seller.accept")}</Button>
         </div>
@@ -119,7 +131,7 @@ function WonRequest({ r }: { r: IncomingRequest }) {
   const part = r.offeredPart ?? r.part;
   return (
     <li className="flex flex-col gap-4 rounded-card border-2 border-ok bg-surface p-4">
-      {part ? <PartLine part={part} /> : <p className="text-lg font-semibold">{r.description}</p>}
+      <Wanted r={r} part={part} />
       <p className="flex flex-wrap gap-1.5">
         {r.price !== null && <Tag tone="ok">{rupees(r.price)}</Tag>}
         {r.etaMinutes && <Tag tone="ok">{t("seller.within", { n: r.etaMinutes })}</Tag>}
@@ -148,6 +160,7 @@ function AcceptForm({ r, done }: { r: IncomingRequest; done: () => void }) {
   const [price, setPrice] = useState(r.price ? String(r.price) : "");
   const [eta, setEta] = useState(30);
   const [fulfilment, setFulfilment] = useState<Fulfilment>("deliver");
+  const part = r.offeredPart ?? r.part;
   const canAdd = r.kind === "ask" && !!r.part;
   const [addToStock, setAdd] = useState(canAdd);
   const [tried, setTried] = useState(false);
@@ -170,6 +183,7 @@ function AcceptForm({ r, done }: { r: IncomingRequest; done: () => void }) {
         if (!error) accept.mutate();
       }}
     >
+      {part ? <PartLine photo part={part} /> : <p className="text-lg font-semibold">{r.description}</p>}
       <Choice label={t("accept.how")} value={fulfilment} onChange={setFulfilment} options={[{ value: "deliver", label: t("fulfil.deliver") }, { value: "pickup", label: t("fulfil.pickup") }]} />
       <Choice label={fulfilment === "deliver" ? t("accept.etaDeliver") : t("accept.etaPickup")} value={eta} onChange={setEta} options={ETAS.map((n) => ({ value: n, label: n < 60 ? t("time.min", { n }) : t("time.hour", { n: n / 60 }) }))} />
       <Field label={t("accept.price")} hint={t("price.gst")} error={tried ? error : undefined}>

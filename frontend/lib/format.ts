@@ -26,7 +26,8 @@ export function ago(iso: string, now = Date.now()) {
   if (min < 1) return t("time.now");
   if (min < 60) return t("time.minAgo", { n: min });
   if (min < 1440) return t("time.hourAgo", { n: Math.floor(min / 60) });
-  return t("time.dayAgo", { n: Math.floor(min / 1440) });
+  const days = Math.floor(min / 1440);
+  return days === 1 ? t("time.yesterday") : t("time.dayAgo", { n: days });
 }
 
 export const day = (iso: string) =>

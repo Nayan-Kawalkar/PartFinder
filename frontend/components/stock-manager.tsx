@@ -1,5 +1,6 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import clsx from "clsx";
 import { FileSpreadsheet, Pencil, Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { api } from "@/lib/api";
@@ -61,7 +62,7 @@ function StockRow({ item: i, factory, onEdit }: { item: InventoryItem; factory: 
             <span className="text-[0.9375rem] text-muted">{t("stock.freeText")}</span>
           </span>
         )}
-        <span className="order-last col-span-2 flex flex-wrap items-center gap-1.5 lg:order-none lg:col-span-1">
+        <span className={clsx("order-last col-span-2 flex flex-wrap items-center gap-1.5 lg:order-none lg:col-span-1 lg:pl-0", i.part && "pl-15")}>
           <Tag tone={i.condition === "new" ? "plain" : "warn"}>{t(`condition.${i.condition}`)}</Tag>
           {factory && <Tag tone={i.availableToOthers ? "ok" : "plain"}>{i.availableToOthers ? t("spares.shared") : t("spares.private")}</Tag>}
           {factory && i.minKeep > 0 && <Tag>{t("spares.keeping", { n: i.minKeep })}</Tag>}
@@ -69,7 +70,7 @@ function StockRow({ item: i, factory, onEdit }: { item: InventoryItem; factory: 
         </span>
         <span className="text-right">
           <span className="display block text-2xl">{i.qty}<span className="ml-1 font-sans text-sm font-normal text-muted">{t("stock.pcs")}</span></span>
-          <span className="block font-semibold">{i.price === null ? t("price.call") : rupees(i.price)}</span>
+          <span className={i.price === null ? "block text-[0.9375rem] text-muted" : "block font-semibold"}>{i.price === null ? t("stock.noPrice") : rupees(i.price)}</span>
         </span>
         <Pencil className="hidden size-5 text-muted lg:block" aria-hidden />
       </button>
@@ -129,7 +130,7 @@ function StockForm({ scope, item, done }: { scope: StockScope; item: InventoryIt
         if (!Object.values(errors).some(Boolean)) save.mutate();
       }}
     >
-      {part ? <PartLine part={part} /> : <p className="text-lg font-semibold">{item?.freeText}</p>}
+      {part ? <PartLine photo part={part} /> : <p className="text-lg font-semibold">{item?.freeText}</p>}
       <div className="grid grid-cols-2 gap-3">
         <Field label={t("stock.qtyLabel")} error={tried ? errors.qty : undefined}>
           <input className="field" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} aria-invalid={tried && !!errors.qty} />

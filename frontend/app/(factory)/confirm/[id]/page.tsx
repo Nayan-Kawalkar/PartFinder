@@ -21,9 +21,6 @@ export default function ConfirmPage() {
   if (isError) return <Page title={t("confirm.title")} back><LoadError retry={() => void refetch()} /></Page>;
   if (!data) return <Page title={t("confirm.title")} back><Skeleton className="h-80" /></Page>;
 
-  // eslint-disable-next-line @next/next/no-img-element -- data URL or short-lived signed URL
-  const photo = data.photoUrl && <img src={data.photoUrl} alt={t("scan.photoAlt")} className="size-full max-h-48 object-cover" />;
-
   if (data.imageQuality !== "good") {
     return (
       <Page title={t("quality.title")} back>
@@ -45,12 +42,12 @@ export default function ConfirmPage() {
         <>
           <PartSearch autoFocus onPick={(p) => router.push(`/results/${p.id}`)} />
           <UnknownPart photoUrl={data.photoUrl} />
-          <Button variant="ghost" className="self-start" onClick={() => setNone(false)}>{t("confirm.backToMatches")}</Button>
+          <Button variant="ghost" className="-ml-4 self-start" onClick={() => setNone(false)}>{t("confirm.backToMatches")}</Button>
         </>
       ) : (
         <>
           {shown && (
-            <RatingPlate part={shown} media={photo || undefined}>
+            <RatingPlate part={shown} photo={data.photoUrl}>
               <div className="border-t-2 border-ink p-4"><Confidence value={shown.confidence} /></div>
             </RatingPlate>
           )}
@@ -65,7 +62,7 @@ export default function ConfirmPage() {
                 </label>
               ))}
             </div>
-            <Button variant="ghost" className="mt-2" onClick={() => setNone(true)}>{t("confirm.none")}</Button>
+            <Button variant="ghost" className="-ml-4 mt-2" onClick={() => setNone(true)}>{t("confirm.none")}</Button>
           </fieldset>
           {USE_MOCKS && <p className="text-[0.9375rem] text-muted">{t("demo.ai")}</p>}
           <div className="sticky bottom-0 -mx-4 flex gap-3 border-t border-line bg-paper p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:mx-0 sm:px-0">

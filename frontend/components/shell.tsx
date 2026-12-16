@@ -1,18 +1,20 @@
 "use client";
 import clsx from "clsx";
-import { ArrowLeft, ArrowLeftRight, Boxes, Cog, History, House, Inbox, PackageOpen, Store, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Boxes, Cog, Factory, History, House, Inbox, LogOut, PackageOpen, Store, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { USE_MOCKS } from "@/lib/api";
 import { t, type MessageKey } from "@/lib/i18n";
+import type { Side } from "@/lib/session";
 import { Bearing } from "./bearing";
+import { useSignOut } from "./session";
 
 type Item = { href: string; key: MessageKey; icon: LucideIcon };
-const NAV: Record<"factory" | "seller", Item[]> = {
+const NAV: Record<Side, Item[]> = {
   factory: [
     { href: "/", key: "nav.home", icon: House }, { href: "/machines", key: "nav.machines", icon: Cog }, { href: "/spares", key: "nav.spares", icon: PackageOpen },
-    { href: "/history", key: "nav.history", icon: History }, { href: "/settings", key: "nav.factory", icon: Store },
+    { href: "/history", key: "nav.history", icon: History }, { href: "/settings", key: "nav.factory", icon: Factory },
   ],
   seller: [
     { href: "/dashboard", key: "nav.requests", icon: Inbox }, { href: "/dashboard/inventory", key: "nav.stock", icon: Boxes }, { href: "/dashboard/profile", key: "nav.shop", icon: Store },
@@ -21,7 +23,10 @@ const NAV: Record<"factory" | "seller", Item[]> = {
 /** Focused steps hide the tab bar on phones, so the main action owns the bottom of the screen. */
 const FOCUSED = /^\/(scan|confirm|results|request)(\/|$)|\/import$/;
 
-export function Shell({ side, children }: { side: "factory" | "seller"; children: ReactNode }) {
+const FOOT = "flex min-h-12 items-center gap-3 rounded-control px-3 font-semibold hover:bg-panel-2 hover:text-white";
+
+export function Shell({ side, children }: { side: Side; children: ReactNode }) {
+  const signOut = useSignOut();
   const path = usePathname();
   const items = NAV[side];
   const current = [...items].sort((a, b) => b.href.length - a.href.length).find((i) => (i.href === "/" ? path === "/" : path === i.href || path.startsWith(`${i.href}/`)))?.href;
@@ -38,14 +43,20 @@ export function Shell({ side, children }: { side: "factory" | "seller"; children
             </Link>
           ))}
         </nav>
-        {USE_MOCKS && (
-          <div className="mt-auto flex flex-col gap-1 text-[0.9375rem] text-panel-muted">
-            <p className="px-3">{t("demo.badge")}</p>
-            <Link href="/demo" className="flex min-h-12 items-center gap-3 rounded-control px-3 font-semibold hover:bg-panel-2 hover:text-white"><ArrowLeftRight className="size-5" aria-hidden />{t("demo.switch")}</Link>
-          </div>
-        )}
+        <div className="mt-auto flex flex-col gap-1 text-[0.9375rem] text-panel-muted">
+          {USE_MOCKS && <p className="px-3">{t("demo.badge")}</p>}
+          {USE_MOCKS && <Link href="/demo" className={FOOT}><ArrowLeftRight className="size-5" aria-hidden />{t("demo.switch")}</Link>}
+          <button type="button" disabled={signOut.isPending} onClick={() => signOut.mutate()} className={FOOT}><LogOut className="size-5" aria-hidden />{t("account.signOut")}</button>
+        </div>
       </aside>
-      <main id="main" className={clsx("min-w-0", !focused && "pb-24 lg:pb-0")}>{children}</main>
+      <main id="main" className={clsx("min-w-0", !focused && "pb-24 lg:pb-0")}>
+        {USE_MOCKS && !focused && (
+          <Link href="/demo" className="no-print flex min-h-11 items-center justify-between gap-3 bg-[#dde3ed] px-4 text-[0.9375rem] font-semibold text-muted lg:hidden">
+            {t("demo.badge")}<span className="flex items-center gap-1.5 text-ink"><ArrowLeftRight className="size-4" aria-hidden />{t("demo.switch")}</span>
+          </Link>
+        )}
+        {children}
+      </main>
       {!focused && (
         <nav aria-label={t("nav.main")} className="no-print fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
           {items.map(({ href, key, icon: Icon }) => (
@@ -59,17 +70,19 @@ export function Shell({ side, children }: { side: "factory" | "seller"; children
   );
 }
 
-export function Page({ title, intro, back, action, wide, children }: { title: string; intro?: string; back?: boolean; action?: ReactNode; wide?: boolean; children: ReactNode }) {
+/** Every page starts at the same left edge, so moving between them does not make the content jump. `center` is for pages without the sidebar. */
+export function Page({ title, intro, back, action, wide, center, children }: { title: string; intro?: string; back?: boolean; action?: ReactNode; wide?: boolean; center?: boolean; children: ReactNode }) {
   return (
-    <div className={clsx("mx-auto flex flex-col gap-6 px-4 py-5 lg:px-8 lg:py-8", wide ? "max-w-6xl" : "max-w-3xl")}>
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-3">
-        {back && <BackButton />}
-        <h1 className="display min-w-0 flex-1 text-[2rem] lg:text-4xl">{title}</h1>
-        {USE_MOCKS && <Link href="/demo" className="no-print grid min-h-12 place-items-center rounded-control px-2 text-sm font-semibold text-muted underline underline-offset-4 lg:hidden">{t("demo.badge")}</Link>}
-        {action && <div className="order-last lg:order-none">{action}</div>}
-        {intro && <p className="-mt-1 w-full text-muted"><span className="block max-w-prose">{intro}</span></p>}
-      </header>
-      {children}
+    <div className={clsx("mx-auto px-4 py-5 lg:px-8 lg:py-8", center ? "max-w-3xl" : "max-w-6xl")}>
+      <div className={clsx("flex flex-col gap-6", !wide && "max-w-[44rem]")}>
+        <header className="flex flex-wrap items-center gap-x-3 gap-y-3">
+          {back && <BackButton />}
+          <h1 className="display min-w-0 flex-1 text-[2rem] lg:text-4xl">{title}</h1>
+          {action}
+          {intro && <p className="-mt-1 w-full text-muted"><span className="block max-w-prose">{intro}</span></p>}
+        </header>
+        {children}
+      </div>
     </div>
   );
 }

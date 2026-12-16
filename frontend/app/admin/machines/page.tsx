@@ -20,8 +20,8 @@ export default function QrSheetPage() {
     <main className="mx-auto max-w-4xl p-4 print:max-w-none print:p-0">
       <header className="no-print mb-6 flex flex-wrap items-center gap-3">
         <BackButton />
-        <h1 className="display flex-1 text-3xl">{t("qr.sheet")}</h1>
-        <Button onClick={() => window.print()}><Printer className="size-5" aria-hidden />{t("machines.print")}</Button>
+        <h1 className="display min-w-0 flex-1 text-3xl">{t("qr.sheet")}</h1>
+        <Button className="w-full sm:w-auto" onClick={() => window.print()}><Printer className="size-5" aria-hidden />{t("machines.print")}</Button>
       </header>
       {isError ? <LoadError retry={() => void refetch()} /> : !data ? <Skeleton className="h-96" /> : (
         <ul className="grid grid-cols-2 gap-4 print:gap-[6mm]">

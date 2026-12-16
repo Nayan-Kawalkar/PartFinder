@@ -4,7 +4,7 @@ import L from "leaflet";
 import { useEffect } from "react";
 import { Circle, MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import { t } from "@/lib/i18n";
-import type { MapProps, PickerProps } from "./map";
+import type { MapProps, PickerProps, Point } from "./map";
 
 const FACTORY_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="display:inline;vertical-align:-2px;margin-right:4px"><path d="M2 22V10l6 4v-4l6 4V3h6v19z"/></svg>';
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -49,18 +49,21 @@ function Clicks({ onChange }: Pick<PickerProps, "onChange">) {
   useMapEvents({ click: (e) => onChange({ lat: e.latlng.lat, lng: e.latlng.lng }) });
   return null;
 }
-function Follow({ lat, lng }: { lat: number; lng: number }) {
+const CLOSE = 14;
+const NAGPUR: Point = { lat: 21.1458, lng: 79.0882 };
+/** Comes closer after the first rough tap, so the next one can be exact. */
+function Follow({ lat, lng }: Point) {
   const map = useMap();
-  useEffect(() => { map.panTo([lat, lng]); }, [map, lat, lng]);
+  useEffect(() => { map.setView([lat, lng], Math.max(map.getZoom(), CLOSE)); }, [map, lat, lng]);
   return null;
 }
 export function PickerInner({ value, onChange }: PickerProps) {
   return (
-    <MapContainer center={[value.lat, value.lng]} zoom={14}>
+    <MapContainer center={value ?? NAGPUR} zoom={value ? CLOSE : 11}>
       <Tiles />
       <Clicks onChange={onChange} />
-      <Follow {...value} />
-      <Marker position={[value.lat, value.lng]} icon={pin("factory", t("map.here"))} draggable title={t("map.here")} eventHandlers={{ dragend: (e) => { const p = (e.target as L.Marker).getLatLng(); onChange({ lat: p.lat, lng: p.lng }); } }} />
+      {value && <Follow {...value} />}
+      {value && <Marker position={value} icon={pin("factory", t("map.here"))} draggable title={t("map.here")} eventHandlers={{ dragend: (e) => { const p = (e.target as L.Marker).getLatLng(); onChange({ lat: p.lat, lng: p.lng }); } }} />}
     </MapContainer>
   );
 }
