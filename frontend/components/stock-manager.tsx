@@ -130,7 +130,7 @@ function StockForm({ scope, item, done }: { scope: StockScope; item: InventoryIt
         if (!Object.values(errors).some(Boolean)) save.mutate();
       }}
     >
-      {part ? <PartLine part={part} /> : <p className="text-lg font-semibold">{item?.freeText}</p>}
+      {part ? <PartLine photo part={part} /> : <p className="text-lg font-semibold">{item?.freeText}</p>}
       <div className="grid grid-cols-2 gap-3">
         <Field label={t("stock.qtyLabel")} error={tried ? errors.qty : undefined}>
           <input className="field" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} aria-invalid={tried && !!errors.qty} />

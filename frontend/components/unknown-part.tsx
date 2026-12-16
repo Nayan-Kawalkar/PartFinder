@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { t } from "@/lib/i18n";
 import { useSendRequest } from "@/lib/use-send-request";
+import { Photo } from "./photo";
 import { Button, Field, Sheet } from "./ui";
 
 /** Last resort when nothing in the catalog fits: ask nearby sellers with a photo and a description. */
@@ -17,6 +18,9 @@ export function UnknownPart({ photoUrl = null }: { photoUrl?: string | null }) {
       </div>
       <Sheet open={open} onClose={() => setOpen(false)} title={t("unknown.title")}>
         <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); send.mutate({ partId: null, description: text.trim(), photoUrl, allowSubstitutes: true, radiusM: 5000 }); }}>
+          {photoUrl && (
+            <div className="flex items-center gap-3"><Photo src={photoUrl} alt={t("scan.photoAlt")} className="size-20 shrink-0 rounded-control object-cover" /><p className="text-muted">{t("unknown.photo")}</p></div>
+          )}
           <Field label={t("unknown.label")} hint={t("unknown.hint")}>
             <textarea className="field min-h-28" value={text} onChange={(e) => setText(e.target.value)} maxLength={300} required minLength={5} />
           </Field>

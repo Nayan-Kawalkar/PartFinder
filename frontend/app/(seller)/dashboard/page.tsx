@@ -4,13 +4,14 @@ import { ChevronRight, CircleHelp, MapPin, Navigation, Phone, Send, TimerOff } f
 import Link from "next/link";
 import { useState } from "react";
 import { PartLine } from "@/components/part";
+import { Photo } from "@/components/photo";
 import { Page } from "@/components/shell";
 import { Button, buttonClass, Choice, Field, LoadError, Sheet, Skeleton, Switch, Tag, toast } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ago, clock, directionsLink, km, partTitle, rupees, telLink } from "@/lib/format";
 import { useIncoming, useNow, useSeller } from "@/lib/hooks";
 import { t } from "@/lib/i18n";
-import type { Fulfilment, IncomingRequest } from "@/lib/types";
+import type { Fulfilment, IncomingRequest, Part } from "@/lib/types";
 import { priceError } from "@/lib/validate";
 
 export default function DashboardPage() {
@@ -86,6 +87,17 @@ export default function DashboardPage() {
   );
 }
 
+/** The part a factory needs. One that is not in the catalog has only the engineer's words and photo, shown uncropped so the markings can be read. */
+function Wanted({ r, part }: { r: IncomingRequest; part: Part | null }) {
+  if (part) return <PartLine photo part={part} />;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-lg font-semibold">{r.description}</p>
+      <Photo src={r.photoUrl} alt={t("scan.photoAlt")} className="max-h-56 w-full rounded-control bg-paper object-contain" />
+    </div>
+  );
+}
+
 function NewRequest({ r, onAccept }: { r: IncomingRequest; onAccept: () => void }) {
   const now = useNow();
   const decline = useMutation({ mutationFn: () => api.declineRequest(r.id), onError: () => toast(t("ui.error"), "stop") });
@@ -98,7 +110,7 @@ function NewRequest({ r, onAccept }: { r: IncomingRequest; onAccept: () => void 
       </div>
       <div className="flex flex-col gap-4 p-4">
         {ask && <p className="flex items-center gap-2 font-semibold text-brand"><CircleHelp className="size-5" aria-hidden />{t("seller.doYouHave")}</p>}
-        {r.part ? <PartLine part={r.part} /> : <p className="text-lg font-semibold">{r.description}</p>}
+        <Wanted r={r} part={r.part} />
         {r.offeredPart && r.offeredPart.id !== r.part?.id && (
           <p className="rounded-control bg-warn-soft p-3 font-semibold text-warn">{t("seller.yourSubstitute", { part: partTitle(r.offeredPart) })}</p>
         )}
@@ -119,7 +131,7 @@ function WonRequest({ r }: { r: IncomingRequest }) {
   const part = r.offeredPart ?? r.part;
   return (
     <li className="flex flex-col gap-4 rounded-card border-2 border-ok bg-surface p-4">
-      {part ? <PartLine part={part} /> : <p className="text-lg font-semibold">{r.description}</p>}
+      <Wanted r={r} part={part} />
       <p className="flex flex-wrap gap-1.5">
         {r.price !== null && <Tag tone="ok">{rupees(r.price)}</Tag>}
         {r.etaMinutes && <Tag tone="ok">{t("seller.within", { n: r.etaMinutes })}</Tag>}
@@ -171,7 +183,7 @@ function AcceptForm({ r, done }: { r: IncomingRequest; done: () => void }) {
         if (!error) accept.mutate();
       }}
     >
-      {part ? <PartLine part={part} /> : <p className="text-lg font-semibold">{r.description}</p>}
+      {part ? <PartLine photo part={part} /> : <p className="text-lg font-semibold">{r.description}</p>}
       <Choice label={t("accept.how")} value={fulfilment} onChange={setFulfilment} options={[{ value: "deliver", label: t("fulfil.deliver") }, { value: "pickup", label: t("fulfil.pickup") }]} />
       <Choice label={fulfilment === "deliver" ? t("accept.etaDeliver") : t("accept.etaPickup")} value={eta} onChange={setEta} options={ETAS.map((n) => ({ value: n, label: n < 60 ? t("time.min", { n }) : t("time.hour", { n: n / 60 }) }))} />
       <Field label={t("accept.price")} hint={t("price.gst")} error={tried ? error : undefined}>

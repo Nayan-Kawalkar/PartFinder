@@ -50,7 +50,7 @@ function likelyHolders(part: Part | null, radiusM: number, listed: Set<string>) 
 
 function candidate(id: string, confidence: number): Candidate {
   const p = must(partById(id));
-  return { partId: p.id, name: p.name, category: p.category, brand: p.brand, partNumber: p.partNumber, specs: p.specs, confidence };
+  return { partId: p.id, name: p.name, category: p.category, brand: p.brand, partNumber: p.partNumber, specs: p.specs, imageUrl: p.imageUrl, confidence };
 }
 const SAMPLES: Record<string, [string, number][]> = {
   bearing: [["p-6205-skf", 0.92], ["p-6205zz-fag", 0.61], ["p-6204-skf", 0.34]],
@@ -69,7 +69,7 @@ function toIncoming(r: MockRequest): IncomingRequest | null {
   else if (r.status !== "open") state = "taken";
   const f = r.factory;
   return {
-    id: r.id, kind: mine.kind, part: r.part, offeredPart: mine.offeredPart, description: r.description, area: f.area, distanceM: mine.distanceM,
+    id: r.id, kind: mine.kind, part: r.part, offeredPart: mine.offeredPart, description: r.description, photoUrl: r.part ? null : r.photoUrl, area: f.area, distanceM: mine.distanceM,
     breakdownStartedAt: r.breakdownStartedAt, createdAt: r.createdAt, state, price: mine.price, etaMinutes: mine.etaMinutes, fulfilment: mine.fulfilment,
     delivery: state === "won" || state === "delivered" ? { factoryName: f.name, address: f.address, contactName: f.contactName, phone: f.phone, lat: f.lat, lng: f.lng } : null,
   };

@@ -14,6 +14,7 @@ export interface Part {
   brand: string;
   partNumber: string;
   specs: Specs;
+  imageUrl?: string | null; // (+) parts.image_url. Without it the UI draws the part from its specs
 }
 
 export interface SellerStock {
@@ -52,6 +53,9 @@ export interface Candidate extends Omit<Part, "id"> {
   partId: string | null;
   confidence: number;
 }
+
+/** Ready-made scans for the demo. */
+export type SampleId = "bearing" | "belt" | "contactor" | "blurry";
 
 export type ImageQuality = "good" | "blurry" | "too_dark" | "part_not_visible";
 
@@ -123,6 +127,7 @@ export interface IncomingRequest {
   part: Part | null;
   offeredPart: Part | null;
   description: string | null;
+  photoUrl: string | null; // (+) the engineer's photo, for parts that are not in the catalog
   area: string;
   distanceM: number;
   breakdownStartedAt: string;
@@ -233,7 +238,7 @@ export interface Api {
   /** First-time setup. Also used to add the second side to a login. */
   createProfile(input: NewProfile): Promise<void>;
   signOut(): Promise<void>;
-  identify(input: { photoUrl: string | null; sample?: string }): Promise<IdentifyResult>;
+  identify(input: { photoUrl: string | null; sample?: SampleId }): Promise<IdentifyResult>;
   getIdentify(id: string): Promise<IdentifyResult>;
   autocomplete(q: string): Promise<Part[]>;
   search(input: { partId: string; radiusM: number }): Promise<SearchResult>;

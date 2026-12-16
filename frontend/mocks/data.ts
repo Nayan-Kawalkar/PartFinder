@@ -1,8 +1,9 @@
 import type { Category, Condition, Factory, Part, SellerProfile, SellerType, Specs } from "@/lib/types";
+import { PART_PHOTOS } from "./photos";
 
 // Demo data only. Shops and people are made up, and phone numbers are deliberately not diallable.
 
-const part = (id: string, category: Category, name: string, brand: string, partNumber: string, specs: Specs): Part => ({ id, category, name, brand, partNumber, specs });
+const part = (id: string, category: Category, name: string, brand: string, partNumber: string, specs: Specs): Part => ({ id, category, name, brand, partNumber, specs, imageUrl: PART_PHOTOS[id] ?? null });
 const bearing = (id: string, brand: string, pn: string, d: number, D: number, w: number, seal: string, load: number) =>
   part(id, "ball_bearing", "Deep groove ball bearing", brand, pn, { inner_dia_mm: d, outer_dia_mm: D, width_mm: w, seal_type: seal, dynamic_load_kn: load });
 const belt = (id: string, brand: string, pn: string, section: string, length: number) =>

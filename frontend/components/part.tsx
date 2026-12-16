@@ -1,29 +1,46 @@
 "use client";
 import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
-import { Search } from "lucide-react";
+import { ImageOff, Search } from "lucide-react";
 import { useDeferredValue, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import { partTitle, specLabel, specValue } from "@/lib/format";
 import { t, type MessageKey } from "@/lib/i18n";
 import type { Part } from "@/lib/types";
 import { PartDrawing } from "./part-drawing";
+import { Photo } from "./photo";
 
 type Identity = Omit<Part, "id">;
 
-/** The part shown the way it is stamped on equipment: a ruled rating plate. */
-export function RatingPlate({ part, media, children }: { part: Identity; media?: ReactNode; children?: ReactNode }) {
+/**
+ * The part shown the way it is stamped on equipment: a ruled rating plate.
+ * `photo` is the engineer's own. It sits beside the catalogue's photo or drawing so the two can be compared.
+ */
+export function RatingPlate({ part, photo, children }: { part: Identity; photo?: string | null; children?: ReactNode }) {
+  const drawing = <PartDrawing category={part.category} specs={part.specs} className="w-full p-2" />;
   return (
     <section className="overflow-hidden rounded-card border-2 border-ink bg-surface">
+      {photo && (
+        <div className="grid grid-cols-2 gap-0.5 border-b-2 border-ink bg-ink">
+          {([["confirm.yours", photo, t("scan.photoAlt"), <ImageOff key="off" className="size-8 text-muted" aria-hidden />], ["confirm.catalogue", part.imageUrl, t("part.photoAlt", { part: partTitle(part) }), drawing]] as const).map(([label, src, alt, fallback]) => (
+            <figure key={label} className="flex min-w-0 flex-col bg-surface">
+              <div className="relative grid aspect-square max-h-72 w-full place-items-center text-brand"><Photo src={src} alt={alt} className="absolute inset-0 size-full object-cover" fallback={fallback} /></div>
+              <figcaption className="border-t border-line px-4 py-2 text-sm text-muted">{t(label)}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
       <div className="flex items-stretch">
         <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 p-4">
           <p className="text-muted">{part.name}</p>
           <h2 className="display text-[2rem] [overflow-wrap:anywhere]">{part.partNumber}</h2>
           <p className="text-lg font-semibold">{part.brand}</p>
         </div>
-        <div className="grid w-[42%] max-w-56 shrink-0 place-items-center overflow-hidden border-l-2 border-ink text-brand">
-          {media ?? <PartDrawing category={part.category} specs={part.specs} className="w-full p-2" />}
-        </div>
+        {!photo && (
+          <div className="relative grid w-[42%] max-w-56 shrink-0 place-items-center border-l-2 border-ink text-brand">
+            <Photo src={part.imageUrl} alt={t("part.photoAlt", { part: partTitle(part) })} className="absolute inset-0 size-full object-cover" fallback={drawing} />
+          </div>
+        )}
       </div>
       <dl className="grid grid-cols-2 overflow-hidden border-t-2 border-ink sm:grid-cols-3">
         {Object.entries(part.specs).map(([k, v]) => (
@@ -55,10 +72,12 @@ export function Confidence({ value }: { value: number }) {
   );
 }
 
-export function PartLine({ part }: { part: Identity }) {
+/** `photo`: use the real photo if there is one. Leave it off in lists, where drawings are easier to tell apart at this size. */
+export function PartLine({ part, photo }: { part: Identity; photo?: boolean }) {
+  const drawing = <PartDrawing thumb category={part.category} specs={part.specs} className="size-12 shrink-0 text-brand" />;
   return (
     <span className="flex min-w-0 items-center gap-3 text-left">
-      <PartDrawing thumb category={part.category} specs={part.specs} className="size-12 shrink-0 text-brand" />
+      {photo ? <Photo src={part.imageUrl} alt="" className="size-14 shrink-0 rounded-control object-cover" fallback={drawing} /> : drawing}
       <span className="min-w-0">
         <span className="display block text-xl [overflow-wrap:anywhere]">{partTitle(part)}</span>
         <span className="block text-[0.9375rem] text-muted">{part.name}</span>

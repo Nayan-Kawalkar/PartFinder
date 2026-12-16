@@ -21,9 +21,6 @@ export default function ConfirmPage() {
   if (isError) return <Page title={t("confirm.title")} back><LoadError retry={() => void refetch()} /></Page>;
   if (!data) return <Page title={t("confirm.title")} back><Skeleton className="h-80" /></Page>;
 
-  // eslint-disable-next-line @next/next/no-img-element -- data URL or short-lived signed URL
-  const photo = data.photoUrl && <img src={data.photoUrl} alt={t("scan.photoAlt")} className="size-full max-h-48 object-cover" />;
-
   if (data.imageQuality !== "good") {
     return (
       <Page title={t("quality.title")} back>
@@ -50,7 +47,7 @@ export default function ConfirmPage() {
       ) : (
         <>
           {shown && (
-            <RatingPlate part={shown} media={photo || undefined}>
+            <RatingPlate part={shown} photo={data.photoUrl}>
               <div className="border-t-2 border-ink p-4"><Confidence value={shown.confidence} /></div>
             </RatingPlate>
           )}
