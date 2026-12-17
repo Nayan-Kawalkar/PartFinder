@@ -1,4 +1,4 @@
-import type { Api, Candidate, IncomingRequest, Part, PartRequest, SellerResponse, SellerStock, StockScope } from "@/lib/types";
+import type { Api, Candidate, IdentifyResult, IncomingRequest, Part, PartRequest, SellerResponse, SellerStock, StockScope } from "@/lib/types";
 import { DEMO_FACTORY_ID, DEMO_SELLER_ID, MACHINES, PARTS } from "./data";
 import { distanceM, iso, makeResponse, mutate, newId, read, sellers, startSession, type MockRequest, type StockRow } from "./db";
 import { normalize, previewCsv } from "./import";
@@ -81,6 +81,14 @@ function upsertStock(rows: StockRow[], row: Omit<StockRow, "id" | "updatedAt">) 
   else rows.unshift({ ...row, id: newId(), updatedAt: iso() });
 }
 
+/** Keeps a result so the confirm page can open it by id. */
+export function saveIdentify(result: IdentifyResult): IdentifyResult {
+  mutate((db) => {
+    db.identifies = [result, ...db.identifies].slice(0, 3);
+  });
+  return result;
+}
+
 export const mockApi: Api = {
   async getSession() {
     const { session } = read();
@@ -114,14 +122,7 @@ export const mockApi: Api = {
     await wait(1900);
     // The demo cannot really look at a photo, so anything that is not a sample returns the bearing.
     const [best, ...alternatives] = (SAMPLES[sample ?? ""] ?? SAMPLES.bearing).map(([id, c]) => candidate(id, c));
-    const result = {
-      identifyId: newId(), best, alternatives, photoUrl, source: "cache" as const,
-      imageQuality: sample === "blurry" ? ("blurry" as const) : ("good" as const),
-    };
-    mutate((db) => {
-      db.identifies = [result, ...db.identifies].slice(0, 3);
-    });
-    return result;
+    return saveIdentify({ identifyId: newId(), best, alternatives, photoUrl, source: "cache", imageQuality: sample === "blurry" ? "blurry" : "good" });
   },
   async getIdentify(id) {
     return must(read().identifies.find((r) => r.identifyId === id));

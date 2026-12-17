@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>PartFinder test pictures</title>
+<style>
+  body { margin: 0 auto; max-width: 64rem; padding: 1.25rem 1rem 3rem; background: #eef1f6; color: #0f1b3d; font: 1rem/1.5 system-ui, sans-serif; }
+  h1 { font-size: 1.5rem; line-height: 1.2; margin: 0 0 .5rem; }
+  ol { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
+  img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; border: 1px solid #c3cada; border-radius: .5rem; }
+  h2 { font-size: 1.25rem; margin: 2.5rem 0 .25rem; }
+  h3 { font-size: 1.125rem; margin: .75rem 0 0; }
+  .credit { font-size: .875rem; }
+  p { margin: .125rem 0 .5rem; }
+  .btn { display: inline-block; padding: .625rem 1rem; border: 2px solid #0f1b3d; border-radius: .5rem; color: inherit; font-weight: 600; text-decoration: none; }
+  a:focus-visible { outline: 3px solid #f97316; outline-offset: 2px; }
+  .open { background: #f97316; border-color: #f97316; }
+</style>
+</head>
+<body>
+<h1>PartFinder test pictures</h1>
+<p>Save a picture, then choose it from Gallery in the app.</p>
+<a class="btn open" href="/scan">Open the scan screen</a>
+<h2>Photos of real parts</h2>
+<p>The first three are in the demo list, so the app should find them. For the rest, it should say the part isn't in the list, or ask you to check.</p>
+<ol>
+  <li>
+    <img src="/test-photos/real-1-breaker-rogy.jpg" alt="Photo of ROGY breaker, C16, 3 pole" loading="lazy">
+    <h3>ROGY breaker, C16, 3 pole</h3>
+    <p>Expected: Finds ROGY JVM16-63 C16.</p>
+    <p class="credit">Photo: <a href="https://commons.wikimedia.org/wiki/File:ROGY_C16_10kA.JPG">Dmitry G</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0">CC BY-SA 3.0</a>, resized</p>
+    <a class="btn" href="/test-photos/real-1-breaker-rogy.jpg" download="real-1-breaker-rogy.jpg">Save picture</a>
+  </li>
+  <li>
+    <img src="/test-photos/real-2-sensor-pepperl-fuchs.jpg" alt="Photo of Pepperl+Fuchs proximity sensor" loading="lazy">
+    <h3>Pepperl+Fuchs proximity sensor</h3>
+    <p>Expected: Finds Pepperl+Fuchs 3RG4113-3AG33-PF.</p>
+    <p class="credit">Photo: <a href="https://commons.wikimedia.org/wiki/File:Pepperl%2BFuchs_inductive_proximity_switch_3RG4113-3AG33-PF.jpg">Lucasbosch</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0">CC BY-SA 3.0</a>, resized</p>
+    <a class="btn" href="/test-photos/real-2-sensor-pepperl-fuchs.jpg" download="real-2-sensor-pepperl-fuchs.jpg">Save picture</a>
+  </li>
+  <li>
+    <img src="/test-photos/real-3-bearing-zkl-6304.jpg" alt="Photo of ZKL bearing 6304" loading="lazy">
+    <h3>ZKL bearing 6304</h3>
+    <p>Expected: Finds ZKL 6304.</p>
+    <p class="credit">Photo: <a href="https://commons.wikimedia.org/wiki/File:1984_deep_groove_ball_bearing_UR_6304_made_in_Czechoslovakia_by_ZKL.jpg">R. Henrik Nilsson</a>, <a href="https://creativecommons.org/licenses/by/4.0">CC BY 4.0</a>, resized</p>
+    <a class="btn" href="/test-photos/real-3-bearing-zkl-6304.jpg" download="real-3-bearing-zkl-6304.jpg">Save picture</a>
+  </li>
+  <li>
+    <img src="/test-photos/real-4-bearing-nsk-608z.jpg" alt="Photo of NSK bearing 608Z" loading="lazy">
+    <h3>NSK bearing 608Z</h3>
+    <p>Expected: Reads 608Z or 608ZZ, and says it isn&#x27;t in the list.</p>
+    <p class="credit">Photo: <a href="https://commons.wikimedia.org/wiki/File:1990s_NSK_Nippon_Seiko_Kabushiki_gaisha_ball_bearing_608Z_made_in_Japan.jpg">R. Henrik Nilsson</a>, <a href="https://creativecommons.org/licenses/by/4.0">CC BY 4.0</a>, resized</p>
+    <a class="btn" href="/test-photos/real-4-bearing-nsk-608z.jpg" download="real-4-bearing-nsk-608z.jpg">Save picture</a>
+  </li>
+  <li>
+    <img src="/test-photos/real-5-breaker-schneider.jpg" alt="Photo of Schneider breakers, B16 and C10" loading="lazy">
+    <h3>Schneider breakers, B16 and C10</h3>
+    <p>Expected: Reads iC60N B16, and says it isn&#x27;t in the list.</p>
+    <p class="credit">Photo: <a href="https://commons.wikimedia.org/wiki/File:Schneider_Electric_circuit_breakers_Acti9_series_01.jpg">Zimin.V.G.</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>, resized</p>
+    <a class="btn" href="/test-photos/real-5-breaker-schneider.jpg" download="real-5-breaker-schneider.jpg">Save picture</a>
+  </li>
+  <li>
+    <img src="/test-photos/real-6-bearing-fag-6207.jpg" alt="Photo of FAG bearing 6207" loading="lazy">
+    <h3>FAG bearing 6207</h3>
+    <p>Expected: Asks you to check. The size fits FAG 6207-ZZ, but this one has no metal shield.</p>
+    <p class="credit">Photo: <a href="https://commons.wikimedia.org/wiki/File:1990s_ball_bearing_6207_RE17_by_Fischers_Aktien_Gesellschaft_Bielefeld_factory_Germany.jpg">R. Henrik Nilsson</a>, <a href="https://creativecommons.org/licenses/by/4.0">CC BY 4.0</a>, resized</p>
+    <a class="btn" href="/test-photos/real-6-bearing-fag-6207.jpg" download="real-6-bearing-fag-6207.jpg">Save picture</a>
+  </li>
+  <li>
+    <img src="/test-photos/real-7-bearing-nachi-6203.jpg" alt="Photo of Nachi bearing 6203 C3" loading="lazy">
+    <h3>Nachi bearing 6203 C3</h3>
+    <p>Expected: Asks you to check. The size fits SKF 6203-2RS, but the maker and seal are different.</p>
+    <p class="credit">Photo: <a href="https://commons.wikimedia.org/wiki/File:Kugellager_6203_C3.jpg">SimonWaldherr</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>, resized</p>
+    <a class="btn" href="/test-photos/real-7-bearing-nachi-6203.jpg" download="real-7-bearing-nachi-6203.jpg">Save picture</a>
+  </li>
+  <li>
+    <img src="/test-photos/real-8-bearing-rkw-6203.jpg" alt="Photo of RKW bearing 6203 C3, worn stamp" loading="lazy">
+    <h3>RKW bearing 6203 C3, worn stamp</h3>
+    <p>Expected: Asks you to check. The size fits SKF 6203-2RS, but the maker and seal are different.</p>
+    <p class="credit">Photo: <a href="https://commons.wikimedia.org/wiki/File:Second_half_of_20th_century_ball_bearing_6203_C3_M7_by_RKW.jpg">R. Henrik Nilsson</a>, <a href="https://creativecommons.org/licenses/by/4.0">CC BY 4.0</a>, resized</p>
+    <a class="btn" href="/test-photos/real-8-bearing-rkw-6203.jpg" download="real-8-bearing-rkw-6203.jpg">Save picture</a>
+  </li>
+  <li>
+    <img src="/test-photos/real-9-bearing-no-number.jpg" alt="Photo of FAG bearing, number not in view" loading="lazy">
+    <h3>FAG bearing, number not in view</h3>
+    <p>Expected: Can&#x27;t read the number, and asks you to turn the part.</p>
+    <p class="credit">Photo: <a href="https://commons.wikimedia.org/wiki/File:1990s_FAG_6304_RSR_single_row_deep_groove_ball_bearing_made_in_Germany_view_1.jpg">R. Henrik Nilsson</a>, <a href="https://creativecommons.org/licenses/by/4.0">CC BY 4.0</a>, resized</p>
+    <a class="btn" href="/test-photos/real-9-bearing-no-number.jpg" download="real-9-bearing-no-number.jpg">Save picture</a>
+  </li>
+</ol>
+<h2>Drawings</h2>
+<p>Use these for other parts in the demo list, such as a V-belt or a contactor.</p>
+<ol>
+  <li>
+    <img src="/test-photos/1-bearing-skf-6205.jpg" alt="Drawing of SKF bearing 6205-2RS" loading="lazy">
+    <h3>SKF bearing 6205-2RS</h3>
+    <p>Expected: Finds SKF 6205-2RS.</p>
+    <a class="btn" href="/test-photos/1-bearing-skf-6205.jpg" download="1-bearing-skf-6205.jpg">Save picture</a>
+  </li>
+  <li>
+    <img src="/test-photos/2-bearing-fag-6205.jpg" alt="Drawing of FAG bearing 6205-ZZ" loading="lazy">
+    <h3>FAG bearing 6205-ZZ</h3>
+    <p>Expected: Finds FAG 6205-ZZ.</p>
+    <a class="btn" href="/test-photos/2-bearing-fag-6205.jpg" download="2-bearing-fag-6205.jpg">Save picture</a>
+  </li>
+  <li>
+    <img src="/test-photos/3-belt-fenner-b52.jpg" alt="Drawing of Fenner V-belt B-52" loading="lazy">
+    <h3>Fenner V-belt B-52</h3>
+    <p>Expected: Finds Fenner B-52.</p>
+    <a class="btn" href="/test-photos/3-belt-fenner-b52.jpg" download="3-belt-fenner-b52.jpg">Save picture</a>
+  </li>
+  <li>
+    <img src="/test-photos/4-contactor-lc1d25bd.jpg" alt="Drawing of Schneider contactor LC1D25BD" loading="lazy">
+    <h3>Schneider contactor LC1D25BD</h3>
+    <p>Expected: Finds Schneider LC1D25BD.</p>
+    <a class="btn" href="/test-photos/4-contactor-lc1d25bd.jpg" download="4-contactor-lc1d25bd.jpg">Save picture</a>
+  </li>
+  <li>
+    <img src="/test-photos/5-breaker-a9f74316.jpg" alt="Drawing of Schneider breaker A9F74316" loading="lazy">
+    <h3>Schneider breaker A9F74316</h3>
+    <p>Expected: Finds Schneider A9F74316.</p>
+    <a class="btn" href="/test-photos/5-breaker-a9f74316.jpg" download="5-breaker-a9f74316.jpg">Save picture</a>
+  </li>
+  <li>
+    <img src="/test-photos/6-oil-seal-nok.jpg" alt="Drawing of NOK oil seal TC 35 52 7" loading="lazy">
+    <h3>NOK oil seal TC 35 52 7</h3>
+    <p>Expected: Finds NOK TC-35-52-7.</p>
+    <a class="btn" href="/test-photos/6-oil-seal-nok.jpg" download="6-oil-seal-nok.jpg">Save picture</a>
+  </li>
+  <li>
+    <img src="/test-photos/7-not-in-list-nsk-6308.jpg" alt="Drawing of NSK bearing 6308DDU" loading="lazy">
+    <h3>NSK bearing 6308DDU</h3>
+    <p>Expected: Reads NSK 6308DDU, and says it isn&#x27;t in the list.</p>
+    <a class="btn" href="/test-photos/7-not-in-list-nsk-6308.jpg" download="7-not-in-list-nsk-6308.jpg">Save picture</a>
+  </li>
+  <li>
+    <img src="/test-photos/8-blurry.jpg" alt="Drawing of Blurry bearing" loading="lazy">
+    <h3>Blurry bearing</h3>
+    <p>Expected: Asks for a clearer photo.</p>
+    <a class="btn" href="/test-photos/8-blurry.jpg" download="8-blurry.jpg">Save picture</a>
+  </li>
+</ol>
+</body>
+</html>

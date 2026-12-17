@@ -1,15 +1,18 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Camera } from "lucide-react";
+import { Camera, Hash } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Confidence, PartLine, PartSearch, RatingPlate } from "@/components/part";
+import { Photo } from "@/components/photo";
 import { Page } from "@/components/shell";
 import { Button, LinkButton, LoadError, Skeleton } from "@/components/ui";
 import { UnknownPart } from "@/components/unknown-part";
-import { api, USE_MOCKS } from "@/lib/api";
+import { api, USE_AI, USE_MOCKS } from "@/lib/api";
+import { specLabel, specValue } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import type { IdentifyResult } from "@/lib/types";
 
 export default function ConfirmPage() {
   const { id } = useParams<{ id: string }>();
@@ -30,6 +33,8 @@ export default function ConfirmPage() {
       </Page>
     );
   }
+
+  if (!data.best.partId) return <NotListed result={data} />;
 
   const sure = data.best.confidence >= 0.7; // BR-7
   const options = [data.best, ...data.alternatives];
@@ -64,13 +69,39 @@ export default function ConfirmPage() {
             </div>
             <Button variant="ghost" className="-ml-4 mt-2" onClick={() => setNone(true)}>{t("confirm.none")}</Button>
           </fieldset>
-          {USE_MOCKS && <p className="text-[0.9375rem] text-muted">{t("demo.ai")}</p>}
+          {USE_MOCKS && !(USE_AI && data.photoUrl) && <p className="text-[0.9375rem] text-muted">{t("demo.ai")}</p>}
           <div className="sticky bottom-0 -mx-4 flex gap-3 border-t border-line bg-paper p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:mx-0 sm:px-0">
             <LinkButton href="/scan" variant="outline" big className="px-4" aria-label={t("confirm.retake")}><Camera aria-hidden /></LinkButton>
             <Button variant="urgent" big full disabled={!selected} onClick={() => router.push(`/results/${selected}`)}>{t("confirm.go")}</Button>
           </div>
         </>
       )}
+    </Page>
+  );
+}
+
+/** The photo is fine, but the part is not in the catalogue, or its number can't be read. Nothing is selected for the engineer. */
+function NotListed({ result: { best, photoUrl } }: { result: IdentifyResult }) {
+  const number = [best.brand, best.partNumber].filter(Boolean).join(" ");
+  const specs = Object.entries(best.specs).map(([k, v]) => `${specLabel(k)} ${specValue(k, v)}`);
+  const ask = <UnknownPart main={!!best.partNumber} ask={t("notListed.ask")} photoUrl={photoUrl} description={[number, best.name, ...specs].filter(Boolean).join(", ").slice(0, 300)} />;
+  const retake = <LinkButton href="/scan" variant={best.partNumber ? "outline" : "urgent"} big><Camera aria-hidden />{t("confirm.retake")}</LinkButton>;
+  return (
+    <Page title={t(best.partNumber ? "notListed.title" : "notListed.noNumber")} intro={t(best.partNumber ? "notListed.hint" : "notListed.noNumberHint")} back>
+      <section className="flex items-center gap-4 rounded-card bg-surface p-4">
+        <Photo src={photoUrl} alt={t("scan.photoAlt")} className="size-28 shrink-0 rounded-control object-cover" />
+        <div className="min-w-0">
+          <p className="text-muted">{best.name}</p>
+          {number && <p className="display text-2xl [overflow-wrap:anywhere]">{number}</p>}
+          {specs.length > 0 && <ul className="mt-1 flex flex-wrap gap-x-4 text-[0.9375rem] text-muted">{specs.map((s) => <li key={s} className="whitespace-nowrap">{s}</li>)}</ul>}
+        </div>
+      </section>
+      <div className="flex flex-col gap-3">
+        {best.partNumber && ask}
+        {retake}
+        <LinkButton href="/scan?tab=number" variant="outline" big><Hash aria-hidden />{t("scan.typeInstead")}</LinkButton>
+      </div>
+      {!best.partNumber && ask}
     </Page>
   );
 }

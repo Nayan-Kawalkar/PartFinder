@@ -12,9 +12,10 @@ import { Page } from "@/components/shell";
 import { Button, Choice, toast } from "@/components/ui";
 import { UnknownPart } from "@/components/unknown-part";
 import { api, USE_MOCKS } from "@/lib/api";
+import { ApiError } from "@/lib/api-error";
 import { setBreakdown, useBreakdown } from "@/lib/breakdown";
 import { useFactory, useMachines } from "@/lib/hooks";
-import { t } from "@/lib/i18n";
+import { t, type MessageKey } from "@/lib/i18n";
 import { compressPhoto } from "@/lib/photo";
 import type { Category, SampleId, Specs } from "@/lib/types";
 import { SAMPLE_PHOTOS } from "@/mocks/photos";
@@ -25,6 +26,10 @@ const SAMPLES: { id: Exclude<SampleId, "blurry">; category: Category; specs: Spe
   { id: "belt", category: "v_belt", specs: { section: "B", length_mm: 1321 } },
   { id: "contactor", category: "contactor", specs: { rated_current_a: 25, coil_voltage: "24VDC" } },
 ];
+
+/** What went wrong, by the API's error code. */
+const PROBLEMS: Record<string, MessageKey> = { AI_BUSY: "scan.aiError", AI_LIMIT: "scan.aiLimit", AI_NOT_SET_UP: "scan.aiOff", BAD_IMAGE: "scan.badPhoto", IMAGE_TOO_LARGE: "scan.badPhoto" };
+const problem = (e: unknown) => t((e instanceof ApiError && PROBLEMS[e.code ?? ""]) || "scan.aiFailed");
 
 export function ScanScreen({ initialTab }: { initialTab: ScanTab }) {
   const router = useRouter();
@@ -92,7 +97,7 @@ function PhotoTab({ onNumber }: { onNumber: () => void }) {
 
       {identify.isError && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-stop-soft p-4">
-          <p className="font-semibold text-stop">{t("scan.aiError")}</p>
+          <p className="font-semibold text-stop">{problem(identify.error)}</p>
           <Button variant="outline" onClick={onNumber}>{t("scan.typeInstead")}</Button>
         </div>
       )}
