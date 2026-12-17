@@ -5,17 +5,22 @@ import { useSendRequest } from "@/lib/use-send-request";
 import { Photo } from "./photo";
 import { Button, Field, Sheet } from "./ui";
 
-/** Last resort when nothing in the catalog fits: ask nearby sellers with a photo and a description. */
-export function UnknownPart({ photoUrl = null }: { photoUrl?: string | null }) {
+/**
+ * Last resort when nothing in the catalog fits: ask nearby sellers with a photo and a description.
+ * `main` makes it the page's main button. `description` is what the photo already told us.
+ */
+export function UnknownPart({ photoUrl = null, description = "", ask = t("unknown.ask"), main }: { photoUrl?: string | null; description?: string; ask?: string; main?: boolean }) {
   const [open, setOpen] = useState(false);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(description);
   const send = useSendRequest();
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
-        <p className="text-muted">{t("unknown.ask")}</p>
-        <Button variant="outline" onClick={() => setOpen(true)}>{t("unknown.describe")}</Button>
-      </div>
+      {main ? <Button variant="urgent" big full onClick={() => setOpen(true)}>{t("unknown.send")}</Button> : (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+          <p className="text-muted">{ask}</p>
+          <Button variant="outline" onClick={() => setOpen(true)}>{t("unknown.describe")}</Button>
+        </div>
+      )}
       <Sheet open={open} onClose={() => setOpen(false)} title={t("unknown.title")}>
         <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); send.mutate({ partId: null, description: text.trim(), photoUrl, allowSubstitutes: true, radiusM: 5000 }); }}>
           {photoUrl && (

@@ -24,13 +24,14 @@ interface Db {
   identifies: IdentifyResult[];
 }
 
-const KEY = "pf-mock-db-v2";
+const KEY = "pf-mock-db-v3"; // raise when the demo parts or stock change, so every browser gets the new ones
 const SELLER_OPEN = "pf-seller-open";
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 const listeners = new Set<() => void>();
 export const iso = (msAgo = 0) => new Date(Date.now() - msAgo).toISOString();
-export const newId = () => crypto.randomUUID();
+/** Not crypto.randomUUID: browsers only offer that on https and localhost, so the demo would not open from a phone on the same Wi-Fi. */
+export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 
 export function distanceM(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const rad = Math.PI / 180;
@@ -89,6 +90,7 @@ export function read(): Db {
   const db = raw ? (JSON.parse(raw) as Db) : null;
   // Reseed weekly so demo stock never ages past the 30-day cut-off.
   if (db && Date.now() - db.seededAt < 7 * 24 * HOUR) return db;
+  localStorage.removeItem("pf-mock-db-v2");
   const fresh: Db = { ...seed(), ...(db && { session: db.session, factory: db.factory, seller: db.seller }) };
   localStorage.setItem(KEY, JSON.stringify(fresh));
   return fresh;

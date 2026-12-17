@@ -30,6 +30,10 @@ export const PARTS: Part[] = [
   part("p-mcb-c16", "mcb", "Miniature circuit breaker", "Schneider", "A9F74316", { rated_current_a: 16, curve: "C", poles: 3, breaking_capacity_ka: 10 }),
   part("p-prox-m12", "proximity_sensor", "Inductive proximity sensor", "Omron", "E2E-X5ME1", { sensing_type: "Inductive", output: "NPN NO", supply_voltage: "12-24VDC", thread: "M12", sensing_range_mm: 5 }),
   part("p-seal-35", "oil_seal", "Rotary shaft oil seal", "NOK", "TC-35-52-7", { shaft_dia_mm: 35, bore_dia_mm: 52, width_mm: 7 }),
+  // These three match the real photos in public/test-photos.
+  bearing("p-6304-zkl", "ZKL", "6304", 20, 52, 15, "Open", 15.9),
+  part("p-prox-m18-pf", "proximity_sensor", "Inductive proximity sensor", "Pepperl+Fuchs", "3RG4113-3AG33-PF", { sensing_type: "Inductive", output: "NO", thread: "M18", sensing_range_mm: 8, rated_current_a: 0.2 }),
+  part("p-mcb-rogy-c16", "mcb", "Miniature circuit breaker", "ROGY", "JVM16-63 C16", { rated_current_a: 16, curve: "C", poles: 3, breaking_capacity_ka: 10 }),
 ];
 
 export interface MockSeller {
@@ -61,11 +65,12 @@ type Row = [owner: string, partId: string, qty: number, price: number | null, co
 export const INVENTORY: Row[] = [
   ["s1", "p-6205-ntn", 14, 180, "new", 2], ["s1", "p-6205zz-fag", 9, 165, "new", 2], ["s1", "p-6204-skf", 20, 150, "new", 26],
   ["s1", "p-6206-skf", 6, 290, "new", 26], ["s1", "p-seal-35", 18, 95, "new", 70], ["s1", "p-b52-pix", 4, 340, "new", 200],
-  ["s2", "p-6205-skf", 12, 195, "new", 5], ["s2", "p-lc1d25m7", 3, 1650, "new", 8], ["s2", "p-mcb-c16", 7, 1480, "new", 8],
-  ["s3", "p-6205-skf", 2, 210, "new", 220], ["s3", "p-lc1d32", 1, 1900, "refurbished", 30],
-  ["s4", "p-6205-skf", 3, 120, "used", 20, 2], ["s4", "p-b52-fenner", 2, null, "new", 20], ["s4", "p-prox-m12", 1, 900, "used", 20],
+  ["s1", "p-6304-zkl", 8, 240, "new", 5],
+  ["s2", "p-6205-skf", 12, 195, "new", 5], ["s2", "p-lc1d25m7", 3, 1650, "new", 8], ["s2", "p-mcb-c16", 7, 1480, "new", 8], ["s2", "p-mcb-rogy-c16", 6, 780, "new", 8],
+  ["s3", "p-6205-skf", 2, 210, "new", 220], ["s3", "p-lc1d32", 1, 1900, "refurbished", 30], ["s3", "p-6304-zkl", 2, 180, "used", 30],
+  ["s4", "p-6205-skf", 3, 120, "used", 20, 2], ["s4", "p-b52-fenner", 2, null, "new", 20], ["s4", "p-prox-m12", 1, 900, "used", 20], ["s4", "p-prox-m18-pf", 1, 1400, "used", 20],
   ["s5", "p-6206-skf", 4, 240, "new", 90, 1],
-  ["s6", "p-3rt2026", 5, 2350, "new", 3], ["s6", "p-mcb-c16", 10, 1420, "new", 3],
+  ["s6", "p-3rt2026", 5, 2350, "new", 3], ["s6", "p-mcb-c16", 10, 1420, "new", 3], ["s6", "p-mcb-rogy-c16", 4, 820, "new", 3], ["s6", "p-prox-m18-pf", 3, 2450, "new", 3],
   ["s7", "p-6205-skf", 60, 175, "new", 4], ["s7", "p-6203-skf", 45, 120, "new", 4], ["s7", "p-6207-fag", 22, 420, "new", 4],
   ["s8", "p-lc1d25", 8, 2100, "new", 12], ["s8", "p-prox-m12", 6, 1650, "new", 12],
   ["s9", "p-b52-fenner", 11, 360, "new", 6], ["s9", "p-b53-fenner", 5, 370, "new", 6], ["s9", "p-a42-fenner", 9, 260, "new", 6],

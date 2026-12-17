@@ -1,3 +1,4 @@
+import { ApiError } from "./api-error";
 import { SignedOutError } from "./session";
 import type { Api, Session } from "./types";
 
@@ -12,7 +13,7 @@ async function call<T>(path: string, method = "GET", body?: unknown): Promise<T>
   if (res.status === 401) throw new SignedOutError();
   if (!res.ok) {
     const data = await res.json().catch(() => null);
-    throw new Error(data?.error?.message ?? `Request failed (${res.status})`);
+    throw new ApiError(data?.error?.code ?? null, data?.error?.message ?? `Request failed (${res.status})`);
   }
   return res.status === 204 ? (undefined as T) : res.json();
 }
