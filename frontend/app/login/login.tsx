@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Entry } from "@/components/entry";
 import { Button, LinkButton } from "@/components/ui";
-import { api, USE_MOCKS } from "@/lib/api";
+import { api, DEMO_LOGIN, USE_MOCKS } from "@/lib/api";
 import { useSession } from "@/lib/hooks";
 import { t } from "@/lib/i18n";
 import { homeFor } from "@/lib/session";
@@ -18,7 +18,7 @@ const GoogleMark = () => (
   </svg>
 );
 
-export function Login({ next, failed }: { next: string | null; failed: boolean }) {
+export function Login({ next, error }: { next: string | null; error: string | null }) {
   const router = useRouter();
   const client = useQueryClient();
   const { data: session } = useSession();
@@ -30,11 +30,11 @@ export function Login({ next, failed }: { next: string | null; failed: boolean }
   return (
     <Entry intro={t("login.intro")}>
       <div className="flex flex-col gap-3">
-        {(failed || signIn.isError) && !signIn.isPending && <p role="alert" className="rounded-control bg-stop-soft px-4 py-3 font-semibold text-stop">{t("login.error")}</p>}
+        {(error || signIn.isError) && !signIn.isPending && <p role="alert" className="rounded-control bg-stop-soft px-4 py-3 font-semibold text-stop">{t(error === "google" ? "login.googleOff" : "login.error")}</p>}
         <Button variant="outline" big full busy={signIn.isPending || !!to} onClick={() => signIn.mutate()} className="min-h-16 text-xl">
           {!signIn.isPending && !to && <GoogleMark />}{t("login.google")}
         </Button>
-        {USE_MOCKS && <LinkButton variant="panel" big full href="/demo">{t("login.demo")}</LinkButton>}
+        {DEMO_LOGIN && <LinkButton variant="panel" big full href="/demo">{t("login.demo")}</LinkButton>}
       </div>
       <p className="max-w-md text-panel-muted">{t(USE_MOCKS ? "login.mock" : "login.privacy")}</p>
     </Entry>

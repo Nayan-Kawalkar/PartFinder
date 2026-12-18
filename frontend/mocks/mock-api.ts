@@ -1,7 +1,7 @@
 import type { Api, Candidate, IdentifyResult, IncomingRequest, Part, PartRequest, SellerResponse, SellerStock, StockScope } from "@/lib/types";
+import { normalize, previewSheet } from "@/lib/stock-sheet";
 import { DEMO_FACTORY_ID, DEMO_SELLER_ID, MACHINES, PARTS } from "./data";
-import { distanceM, iso, makeResponse, mutate, newId, read, sellers, startSession, type MockRequest, type StockRow } from "./db";
-import { normalize, previewCsv } from "./import";
+import { distanceM, iso, makeResponse, mutate, newId, read, sellers, signInDemo, startSession, type MockRequest, type StockRow } from "./db";
 import { checkSubstitute } from "./substitutes";
 
 const DAY = 86_400_000;
@@ -98,6 +98,9 @@ export const mockApi: Api = {
     await wait(600);
     // No Google here: every sign-in is a sample person using the app for the first time.
     startSession({ name: "Sample user", email: "sample.user@example.com", factoryId: null, sellerId: null });
+  },
+  async signInDemo() {
+    signInDemo();
   },
   async createProfile(input) {
     await wait(500);
@@ -261,7 +264,7 @@ export const mockApi: Api = {
   },
   async previewImport(file, scope, mapping) {
     await wait(mapping ? 150 : 1100);
-    return previewCsv(await file.text(), scope === "factory" ? "used" : "new", mapping);
+    return previewSheet(await file.text(), scope === "factory" ? "used" : "new", PARTS, mapping);
   },
   async commitImport(scope, rows) {
     await wait(500);

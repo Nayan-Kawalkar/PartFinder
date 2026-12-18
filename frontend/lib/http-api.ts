@@ -2,7 +2,7 @@ import { ApiError } from "./api-error";
 import { SignedOutError } from "./session";
 import type { Api, Session } from "./types";
 
-// Paths from BACKEND.md section 5 where they exist. The ones marked (+) still need agreeing with Member B.
+// The routes are in backend/app/api. The ones marked (+) are not in BACKEND.md section 5.
 async function call<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const form = body instanceof FormData;
   const res = await fetch(`/api${path}`, {
@@ -21,10 +21,10 @@ async function call<T>(path: string, method = "GET", body?: unknown): Promise<T>
 export const httpApi: Api = {
   getSession: () => call<Session>("/me").catch((e) => { if (e instanceof SignedOutError) return null; throw e; }), // (+)
   // (+) GET starts Supabase signInWithOAuth on the server. The callback redirects to `next`, or to /login?error=1 if it fails.
-  // Check `next` there too (see safeNext): it arrives from the address bar.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- an API route that leaves for Google
   async signInWithGoogle(next) { window.location.assign(`/api/auth/google?next=${encodeURIComponent(next)}`); },
-  createProfile: (input) => call("/profile", "POST", input), // (+) the server sets the role, and must refuse "admin"
+  signInDemo: () => call("/auth/demo", "POST"), // (+)
+  createProfile: (input) => call("/profile", "POST", input), // (+)
   signOut: () => call("/auth/signout", "POST"), // (+)
   async identify({ photoUrl }) {
     const form = new FormData();
@@ -33,10 +33,7 @@ export const httpApi: Api = {
   },
   getIdentify: (id) => call(`/identify/${id}`), // (+)
   autocomplete: (q) => call(`/search?q=${encodeURIComponent(q)}`),
-  async search({ partId, radiusM }) {
-    const f = await httpApi.getFactory();
-    return call(`/search?partId=${partId}&lat=${f.lat}&lng=${f.lng}&radius=${radiusM}&substitutes=true`);
-  },
+  search: ({ partId, radiusM }) => call(`/search?partId=${encodeURIComponent(partId)}&radius=${radiusM}`), // the server knows where the factory is
   listRequests: () => call("/request"), // (+)
   getRequest: (id) => call(`/request/${id}`), // (+)
   createRequest: (input) => call("/request", "POST", input),

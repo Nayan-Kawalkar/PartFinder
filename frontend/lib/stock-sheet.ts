@@ -1,7 +1,7 @@
 import type { Condition, ImportField, ImportPreview, ImportRow, Part } from "@/lib/types";
-import { PARTS } from "./data";
 
-// Stand-in for the AI column mapping and row matching in AI_ML.md section 7b. Reads CSV only.
+// Reads a stock sheet: guesses the columns and matches the rows by fixed rules. Shared by the demo data and the backend.
+// Stands in for the AI version in AI_ML.md section 7b. CSV only.
 
 /** Uppercase, strip punctuation, and treat O/0 and I/1 as the same character. */
 export const normalize = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/O/g, "0").replace(/I/g, "1");
@@ -45,22 +45,22 @@ function toNumber(s: string): number | null {
 const toCondition = (s: string, fallback: Condition): Condition =>
   /refurb|repair/i.test(s) ? "refurbished" : /used|old|purana/i.test(s) ? "used" : /new|naya/i.test(s) ? "new" : fallback;
 
-function match(text: string): { part: Part | null; status: ImportRow["status"] } {
+function match(text: string, parts: Part[]): { part: Part | null; status: ImportRow["status"] } {
   const hay = normalize(text);
-  const hits = PARTS.filter((p) => hay.includes(normalize(p.partNumber)));
+  const hits = parts.filter((p) => hay.includes(normalize(p.partNumber)));
   const branded = hits.filter((p) => hay.includes(normalize(p.brand)));
   if (branded.length === 1) return { part: branded[0], status: "matched" };
   if (hits.length) return { part: hits[0], status: hits.length === 1 ? "matched" : "check" };
   // Partial number such as "LC1D25" or "35x52x7": suggest it, but ask the person to check.
   const loose = hay.replace(/X/g, "");
-  const near = PARTS.find((p) => {
+  const near = parts.find((p) => {
     const core = normalize(p.partNumber).replace(/^TC/, "").replace(/X/g, "").slice(0, 6);
     return core.length >= 5 && loose.includes(core);
   });
   return near ? { part: near, status: "check" } : { part: null, status: "unknown" };
 }
 
-export function previewCsv(text: string, fallback: Condition, mapping?: ImportField[]): ImportPreview {
+export function previewSheet(text: string, fallback: Condition, parts: Part[], mapping?: ImportField[]): ImportPreview {
   const [headers = [], ...body] = parseCsv(text);
   const map = mapping ?? headers.map(guess);
   const pick = (row: string[], field: ImportField) => row.filter((_, i) => map[i] === field).join(" ").trim();
@@ -68,7 +68,7 @@ export function previewCsv(text: string, fallback: Condition, mapping?: ImportFi
     .slice(0, 1000)
     .map((row): ImportRow => {
       const raw = [pick(row, "brand"), pick(row, "name"), pick(row, "partNumber")].filter(Boolean).join(" ");
-      return { raw, ...match(raw), qty: toNumber(pick(row, "qty")), price: toNumber(pick(row, "price")), condition: toCondition(pick(row, "condition"), fallback) };
+      return { raw, ...match(raw, parts), qty: toNumber(pick(row, "qty")), price: toNumber(pick(row, "price")), condition: toCondition(pick(row, "condition"), fallback) };
     })
     .filter((r) => r.raw);
   return { headers, samples: headers.map((_, i) => body.find((r) => r[i])?.[i] ?? ""), mapping: map, rows };

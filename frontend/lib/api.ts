@@ -6,6 +6,8 @@ import { mockApi, saveIdentify } from "@/mocks/mock-api";
 export const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS !== "false";
 /** Real photo reading (see backend/). Can be on while everything else is still demo data. */
 export const USE_AI = !USE_MOCKS || process.env.NEXT_PUBLIC_USE_AI === "true";
+/** Shows "Use the demo account". With the real API, the backend also needs DEMO_PASSWORD. */
+export const DEMO_LOGIN = USE_MOCKS || process.env.NEXT_PUBLIC_DEMO_LOGIN === "true";
 
 const demoWithAi: Api = {
   ...mockApi,

@@ -20,8 +20,7 @@ const subscribeOnline = (cb: () => void) => {
 };
 export const useOnline = () => useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
 
-// Mocks push changes to every open tab. Against the real API we poll until Supabase Realtime is wired in.
-// When wiring it: subscribe to INSERT *and* UPDATE on `responses`, because a seller's answer updates an existing row.
+// The demo data pushes changes to every open tab. The real API is asked every 2 seconds, only while the page is in front.
 const live = USE_MOCKS ? false : 2000;
 
 export const useSession = () => useQuery({ queryKey: ["session"], queryFn: api.getSession });

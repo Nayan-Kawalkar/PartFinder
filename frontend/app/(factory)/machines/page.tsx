@@ -10,8 +10,8 @@ export default function MachinesPage() {
   const { data, isError, refetch } = useMachines();
   const print = <LinkButton href="/admin/machines" variant="outline"><Printer className="size-5" aria-hidden />{t("machines.print")}</LinkButton>;
   return (
-    <Page title={t("machines.title")} intro={t("machines.intro")} action={print}>
-      {isError ? <LoadError retry={() => void refetch()} /> : !data ? <Skeleton className="h-60" /> : (
+    <Page title={t("machines.title")} intro={t("machines.intro")} action={!!data?.length && print}>
+      {isError ? <LoadError retry={() => void refetch()} /> : !data ? <Skeleton className="h-60" /> : !data.length ? <p className="rounded-card bg-surface p-6 text-muted">{t("machines.empty")}</p> : (
         <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface">
           {data.map((m) => (
             <li key={m.id}>

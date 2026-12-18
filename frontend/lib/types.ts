@@ -33,6 +33,7 @@ export interface SellerStock {
   lng: number;
   phone: string;
   updatedAt: string;
+  callOnly?: boolean; // (+) a factory's own spares: phone them, they cannot receive an alert
 }
 
 export interface Substitute {
@@ -235,6 +236,8 @@ export interface Api {
   getSession(): Promise<Session | null>;
   /** `next` is the page to open afterwards. The real one leaves the app for Google and comes back. */
   signInWithGoogle(next: string): Promise<void>;
+  /** The shared account for judges, with a factory and a shop. */
+  signInDemo(): Promise<void>;
   /** First-time setup. Also used to add the second side to a login. */
   createProfile(input: NewProfile): Promise<void>;
   signOut(): Promise<void>;

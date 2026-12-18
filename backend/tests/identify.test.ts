@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AiError } from "../ai/errors";
-import { identifyPhoto, MAX_BYTES } from "../ai/identify";
+import { demoCatalogue } from "../ai/catalogue";
+import { identifyPhoto as identify, inMemory, MAX_BYTES } from "../ai/identify";
 import type { Reading } from "../ai/schema";
 
 const jpeg = (name: string) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.from(name)]);
@@ -9,6 +10,8 @@ const bearing: Reading = {
   image_quality: "good", visible_text: ["SKF", "6205-2RS"],
   candidates: [{ category: "ball_bearing", name: "Ball bearing", brand: "SKF", part_number: "6205-2RS", specs: [], confidence: 0.95 }],
 };
+const memory = inMemory();
+const identifyPhoto = (photo: Buffer, ask: () => Promise<Reading>) => identify(photo, { load: demoCatalogue, memory, ask });
 const code = (expected: string) => (e: unknown) => e instanceof AiError && e.code === expected;
 
 test("finds the part, and the same photo is not sent twice", async () => {

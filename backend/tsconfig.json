@@ -6,6 +6,6 @@
     "plugins": [{ "name": "next" }],
     "paths": { "@/lib/types": ["../frontend/lib/types.ts"] }
   },
-  "include": ["next-env.d.ts", "**/*.ts", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.mts", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
   "exclude": ["node_modules"]
 }
