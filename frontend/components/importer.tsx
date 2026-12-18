@@ -49,7 +49,7 @@ export function Importer({ scope, doneHref }: { scope: StockScope; doneHref: str
   });
   const choose = (f?: File) => {
     if (!f) return;
-    if (USE_MOCKS && !/\.csv$/i.test(f.name)) return toast(t("import.csvOnly"), "stop");
+    if (!/\.csv$/i.test(f.name)) return toast(t("import.csvOnly"), "stop");
     setFile(f);
     preview.mutate({ file: f });
   };
@@ -71,7 +71,7 @@ export function Importer({ scope, doneHref }: { scope: StockScope; doneHref: str
           <span className="text-muted">{t("import.formats")}</span>
           <input
             type="file"
-            accept=".csv,.xlsx,.xls"
+            accept=".csv"
             className="sr-only"
             disabled={preview.isPending}
             onChange={(e) => {

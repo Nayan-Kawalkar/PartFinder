@@ -48,7 +48,7 @@ export function SellerCard({ seller: s, part, area, active, onSelect }: { seller
         </span>
         <span className={clsx("text-[0.9375rem]", isStale(s.updatedAt) ? "font-semibold text-warn" : "text-muted")}>{isStale(s.updatedAt) ? t("stock.stale", { ago: ago(s.updatedAt) }) : t("stock.updated", { ago: ago(s.updatedAt) })}</span>
       </button>
-      <div className="px-4 pb-4"><ContactButtons phone={s.phone} part={part} area={area} /></div>
+      <div className="flex flex-col gap-2 px-4 pb-4">{s.callOnly && <p className="text-[0.9375rem] text-muted">{t("seller.callOnly")}</p>}<ContactButtons phone={s.phone} part={part} area={area} /></div>
     </li>
   );
 }

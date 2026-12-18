@@ -41,8 +41,10 @@ export default function ResultsPage() {
   const subSellers = new Map(substitutes.flatMap((x) => x.sellers.map((s): [string, SellerStock] => [s.sellerId, s])).filter(([id]) => !exactIds.has(id)).reverse());
   const toPin = (s: SellerStock, tone: MapPin["tone"]): MapPin => ({ id: s.sellerId, name: s.name, lat: s.lat, lng: s.lng, tone, factory: s.type === "factory", label: s.price === null ? t("price.call") : rupees(s.price) });
   const pins = [...exact.map((s) => toPin(s, "ok")), ...(showSubs ? [...subSellers.values()].map((s) => toPin(s, "warn")) : [])];
-  const listedCount = exact.length + (allowSubs ? subSellers.size : 0);
-  const alerted = Math.min(10, exact.length + subSellers.size + askNearbyCount); // BR-2; with substitutes off, those sellers are asked instead
+  const canAlert = (list: Iterable<SellerStock>) => [...list].filter((s) => !s.callOnly).length;
+  const exactCount = canAlert(exact), subCount = canAlert(subSellers.values());
+  const listedCount = exactCount + (allowSubs ? subCount : 0);
+  const alerted = Math.min(10, exactCount + subCount + askNearbyCount); // BR-2; with substitutes off, those sellers are asked instead
   const next = RADII.find((r) => r > radiusM);
 
   const select = (id: string, fromMap = false) => {

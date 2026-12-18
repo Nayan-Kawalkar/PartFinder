@@ -1,6 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { Candidate, IdentifyResult, Part } from "@/lib/types";
-import { loadCatalogue } from "./catalogue";
 import { AiError } from "./errors";
 import { askAboutPhoto, MODEL } from "./gemini";
 import { matchReading } from "./match";
@@ -17,39 +16,54 @@ export function imageType(data: Buffer): string | null {
   return null;
 }
 
-// In memory, so both start empty when the server restarts. Member B: move the cache to the `ai_cache` table.
-const cache = new Map<string, Reading>();
-const CACHE_SIZE = 300;
-let usage = { day: "", count: 0 };
+/** Where readings are kept and calls are counted. The database version is in memory.ts. */
+export interface Memory {
+  get(key: string): Promise<Reading | null>;
+  set(key: string, reading: Reading): Promise<void>;
+  /** Counts one photo. False = the limit is used up. */
+  count(max: number): Promise<boolean>;
+}
 
-/** Stops one day's photos from using up the whole free limit. Repeat photos come from the cache and do not count. */
-function countCall() {
-  const day = new Date().toISOString().slice(0, 10);
-  if (usage.day !== day) usage = { day, count: 0 };
-  if (usage.count >= (Number(process.env.AI_DAILY_LIMIT) || 200)) throw new AiError("AI_LIMIT", "The daily photo limit is used up");
-  usage.count++;
+/** Starts empty whenever the server does. For use without a database. */
+export function inMemory(): Memory {
+  const readings = new Map<string, Reading>();
+  let usage = { day: "", calls: 0 };
+  return {
+    get: async (key) => readings.get(key) ?? null,
+    async set(key, reading) {
+      readings.set(key, reading);
+      if (readings.size > 300) readings.delete(readings.keys().next().value!);
+    },
+    async count(max) {
+      const day = new Date().toISOString().slice(0, 10);
+      if (usage.day !== day) usage = { day, calls: 0 };
+      return usage.calls < max && ++usage.calls > 0;
+    },
+  };
 }
 
 const NOTHING: Candidate = { partId: null, name: "", category: "ball_bearing", brand: "", partNumber: "", specs: {}, confidence: 0 };
 
-/** Photo in, catalogue part out. `ask` and `load` can be replaced in tests. */
-export async function identifyPhoto(
-  data: Buffer,
-  ask: (image: { data: Buffer; mimeType: string }) => Promise<Reading> = (image) => askAboutPhoto(IDENTIFY_PROMPT, image, ReadingSchema),
-  load: () => Promise<Part[]> = loadCatalogue,
-): Promise<IdentifyResult> {
+interface Tools {
+  load: () => Promise<Part[]>;
+  memory: Memory;
+  ask?: (image: { data: Buffer; mimeType: string }) => Promise<Reading>; // replaced in tests
+}
+
+/** Photo in, catalogue part out. */
+export async function identifyPhoto(data: Buffer, { load, memory, ask = (image) => askAboutPhoto(IDENTIFY_PROMPT, image, ReadingSchema) }: Tools): Promise<IdentifyResult> {
   if (data.length > MAX_BYTES) throw new AiError("IMAGE_TOO_LARGE", "The photo is larger than 4 MB");
   const mimeType = imageType(data);
   if (!mimeType) throw new AiError("BAD_IMAGE", "Send a JPEG, PNG or WebP photo");
 
   const key = createHash("sha256").update(`${PROMPT_VERSION} ${MODEL} `).update(data).digest("hex");
-  let reading = cache.get(key);
+  let reading = await memory.get(key);
   const source = reading ? "cache" : "gemini";
   if (!reading) {
-    countCall();
+    // Stops one day's photos from using up the whole free limit. Repeat photos come from the cache and do not count.
+    if (!(await memory.count(Number(process.env.AI_DAILY_LIMIT) || 200))) throw new AiError("AI_LIMIT", "The daily photo limit is used up");
     reading = await ask({ data, mimeType });
-    cache.set(key, reading);
-    if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value!);
+    await memory.set(key, reading);
   }
 
   const match = matchReading(reading, await load());

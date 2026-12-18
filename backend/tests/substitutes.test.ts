@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Part } from "@/lib/types";
-import { loadCatalogue } from "../ai/catalogue";
+import { demoCatalogue } from "../ai/catalogue";
 import { checkSubstitute, findSubstitutes } from "../ai/substitutes";
 
-const get = async (id: string) => (await loadCatalogue()).find((p) => p.id === id)!;
-const idsFor = async (id: string) => findSubstitutes(await get(id), await loadCatalogue()).map((s) => s.part.id);
+const get = async (id: string) => (await demoCatalogue()).find((p) => p.id === id)!;
+const idsFor = async (id: string) => findSubstitutes(await get(id), await demoCatalogue()).map((s) => s.part.id);
 const withSpecs = (p: Part, specs: Part["specs"]): Part => ({ ...p, id: "x", specs: { ...p.specs, ...specs } });
 
 test("bearings: only the same size, and a different seal is a warning", async () => {
-  const subs = findSubstitutes(await get("p-6205-skf"), await loadCatalogue());
+  const subs = findSubstitutes(await get("p-6205-skf"), await demoCatalogue());
   assert.deepEqual(subs.map((s) => s.part.id).sort(), ["p-6205-ntn", "p-6205zz-fag"]);
   const zz = subs.find((s) => s.part.id === "p-6205zz-fag")!;
   assert.deepEqual(zz.matchReasons.slice(0, 3), ["Bore 25 mm", "Outer diameter 52 mm", "Width 15 mm"]);

@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import type { Part } from "@/lib/types";
-import { loadCatalogue } from "../ai/catalogue";
+import { demoCatalogue } from "../ai/catalogue";
 import { matchReading } from "../ai/match";
 import { decode, normalize, similarity } from "../ai/part-number";
 import type { Reading, ReadingCandidate } from "../ai/schema";
 
 let catalogue: Part[] = [];
-before(async () => { catalogue = await loadCatalogue(); });
+before(async () => { catalogue = await demoCatalogue(); });
 
 const read = (text: string[], c: Partial<ReadingCandidate>, more: Partial<ReadingCandidate>[] = []): Reading => ({
   image_quality: "good", visible_text: text,

@@ -42,7 +42,7 @@ export function QrScanner({ machines }: { machines: Machine[] }) {
           <p className="text-muted">{t("qr.tip")}</p>
         </>
       )}
-      <section>
+      {machines.length > 0 && <section>
         <h2 className="display mb-2 text-2xl">{t("qr.pick")}</h2>
         <ul className="divide-y divide-line overflow-hidden rounded-card bg-surface">
           {machines.map((m) => (
@@ -53,7 +53,7 @@ export function QrScanner({ machines }: { machines: Machine[] }) {
             </li>
           ))}
         </ul>
-      </section>
+      </section>}
     </div>
   );
 }

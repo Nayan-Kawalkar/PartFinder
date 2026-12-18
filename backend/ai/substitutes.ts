@@ -47,7 +47,7 @@ export function checkSubstitute(wanted: Part, other: Part): Pick<Substitute, "ma
   return { matchReasons, warnings };
 }
 
-/** Every safe replacement for a part, fewest warnings first. Member B: use this in GET /api/search and add the sellers. */
+/** Every safe replacement for a part, fewest warnings first. lib/stock.ts adds who sells them. */
 export const findSubstitutes = (wanted: Part, catalogue: Part[]) =>
   catalogue
     .flatMap((part) => { const check = checkSubstitute(wanted, part); return check ? [{ part, ...check }] : []; })

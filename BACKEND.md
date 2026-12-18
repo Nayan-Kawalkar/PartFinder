@@ -29,6 +29,8 @@ flowchart LR
 5. Use the Supabase CLI with migrations in `supabase/migrations/`
 
 ## 3. Schema (SQL)
+
+> **Built.** The real schema is in [`supabase/migrations/`](supabase/migrations/), and it wins wherever it differs from the plan below. Main differences: distance is plain SQL instead of PostGIS, substitutes come from the rules in `backend/ai/substitutes.ts` instead of embeddings, a request counts as expired after 30 minutes without a timer, and only the backend can reach the database (Row Level Security on, no policies). Telegram is not built: add its columns in a new migration file.
 ```sql
 create extension if not exists postgis;
 create extension if not exists vector;
