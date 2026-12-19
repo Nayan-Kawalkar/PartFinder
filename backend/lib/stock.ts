@@ -33,6 +33,33 @@ export async function shopsToAsk(part: Part | null, from: Place, radiusM: number
   return rows.filter((s) => !listed.has(s.id));
 }
 
+export const MAX_ALERTS = 10; // BR-2, per wave (BR-16)
+
+/** A row for the database function create_request or send_next_wave. */
+export interface Target { seller_id: string; kind: "listed" | "ask"; offered_part_id?: string; price?: number | null; condition?: string; distance_m: number }
+
+/**
+ * Who to alert, best first: shops that list the part, then safe replacements, then shops to ask (BR-16). Closest first in each group.
+ * `skip` holds the shops already alerted, for the second wave. A factory's own spares get no alerts: nobody could answer them.
+ */
+export async function alertTargets(part: Part | null, from: Place, radiusM: number, allowSubstitutes: boolean, skip = new Set<string>()): Promise<Target[]> {
+  const targets = new Map<string, Target>();
+  const add = (partId: string) => (s: SellerStock) => {
+    if (!s.callOnly && !skip.has(s.sellerId) && !targets.has(s.sellerId)) {
+      targets.set(s.sellerId, { seller_id: s.sellerId, kind: "listed", offered_part_id: partId, price: s.price, condition: s.condition, distance_m: s.distanceM });
+    }
+  };
+  if (part) {
+    const { exact, substitutes } = await findStock(part, from, radiusM);
+    exact.forEach(add(part.id));
+    if (allowSubstitutes) substitutes.forEach((s) => s.sellers.forEach(add(s.part.id)));
+  }
+  if (targets.size < MAX_ALERTS) {
+    for (const s of await shopsToAsk(part, from, radiusM, new Set([...targets.keys(), ...skip]))) targets.set(s.id, { seller_id: s.id, kind: "ask", distance_m: s.distance_m });
+  }
+  return [...targets.values()].slice(0, MAX_ALERTS);
+}
+
 /** The signed-in person's own shelf: their shop's stock, or their factory's spares. */
 export async function myShelf(scope: StockScope): Promise<string> {
   const user = await signedIn();

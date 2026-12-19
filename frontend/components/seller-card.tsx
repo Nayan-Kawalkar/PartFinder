@@ -1,6 +1,6 @@
 "use client";
 import clsx from "clsx";
-import { BadgeCheck, Factory, MessageCircle, Phone, Store, Wrench } from "lucide-react";
+import { BadgeCheck, Factory, MessageCircle, Phone, Star, Store, Wrench } from "lucide-react";
 import { ago, isStale, km, rupees, telLink, whatsappLink } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import type { Part, SellerStock, SellerType } from "@/lib/types";
@@ -43,6 +43,7 @@ export function SellerCard({ seller: s, part, area, active, onSelect }: { seller
         </span>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[0.9375rem]">
           <span className={clsx("inline-flex items-center gap-1 font-semibold", s.verified ? "text-ok" : "text-warn")}>{s.verified && <BadgeCheck className="size-[1.125rem]" aria-hidden />}{s.verified ? t("trust.verified") : t("trust.unverified")}</span>
+          {s.rating != null && <span className="inline-flex items-center gap-1"><Star className="size-4 fill-current text-urgent" aria-hidden />{t("trust.rating", { n: s.rating.toFixed(1) })}</span>}
           <span>{t("trust.orders", { n: s.completedOrders })}</span>
           {s.avgResponseMinutes !== null && <span>{t("trust.replies", { n: s.avgResponseMinutes })}</span>}
         </span>

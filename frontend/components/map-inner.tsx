@@ -2,9 +2,9 @@
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { useEffect } from "react";
-import { Circle, MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { Circle, CircleMarker, MapContainer, Marker, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import { t } from "@/lib/i18n";
-import type { MapProps, PickerProps, Point } from "./map";
+import type { MapProps, PickerProps, Point, ShortageProps } from "./map";
 
 const FACTORY_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="display:inline;vertical-align:-2px;margin-right:4px"><path d="M2 22V10l6 4v-4l6 4V3h6v19z"/></svg>';
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -64,6 +64,50 @@ export function PickerInner({ value, onChange }: PickerProps) {
       <Clicks onChange={onChange} />
       {value && <Follow {...value} />}
       {value && <Marker position={value} icon={pin("factory", t("map.here"))} draggable title={t("map.here")} eventHandlers={{ dragend: (e) => { const p = (e.target as L.Marker).getLatLng(); onChange({ lat: p.lat, lng: p.lng }); } }} />}
+    </MapContainer>
+  );
+}
+
+/** Shows every area, with room around the edge for the circles. */
+function FitAll({ points }: { points: Point[] }) {
+  const map = useMap();
+  const key = points.map((p) => `${p.lat},${p.lng}`).join(";");
+  useEffect(() => {
+    const fit = () => {
+      map.invalidateSize();
+      if (points.length > 1) map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lng])).pad(0.25), { animate: false });
+      else map.setView(points[0] ?? NAGPUR, points.length ? 13 : 11, { animate: false });
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(map.getContainer());
+    return () => watch.disconnect();
+  }, [map, key]); // eslint-disable-line react-hooks/exhaustive-deps -- `key` stands for the points
+  return null;
+}
+
+/** One circle per industrial area: bigger and darker where more parts were asked for (G1). */
+export function ShortageMapInner({ areas, activeArea, onSelect }: ShortageProps) {
+  const max = Math.max(1, ...areas.map((a) => a.requests));
+  return (
+    <MapContainer center={NAGPUR} zoom={11} scrollWheelZoom zoomSnap={0.25}>
+      <Tiles />
+      <FitAll points={areas} />
+      {areas.map((a) => {
+        const share = a.requests / max;
+        const active = a.area === activeArea;
+        return (
+          <CircleMarker
+            key={a.area}
+            center={[a.lat, a.lng]}
+            radius={14 + 22 * Math.sqrt(share)}
+            pathOptions={{ color: "#c81e1e", weight: active ? 4 : 1.5, fillColor: "#c81e1e", fillOpacity: 0.18 + 0.4 * share }}
+            eventHandlers={{ click: () => onSelect?.(a.area) }}
+          >
+            <Tooltip permanent direction="center" className="shortage-label" interactive={false}>{a.requests}</Tooltip>
+          </CircleMarker>
+        );
+      })}
     </MapContainer>
   );
 }

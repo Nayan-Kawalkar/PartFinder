@@ -1,8 +1,11 @@
 import { route, type WithId } from "../../../../../lib/http";
+import { logEvent } from "../../../../../lib/events";
 import { engineer } from "../../../../../lib/session";
 import { db, ok } from "../../../../../lib/supabase";
 
 export const POST = route<WithId>(async (_, { params }) => {
-  const { factoryId } = await engineer();
-  ok(await db().from("requests").update({ status: "cancelled", resolved_at: new Date().toISOString() }).eq("id", (await params).id).eq("factory_id", factoryId).in("status", ["open", "accepted"]));
+  const user = await engineer();
+  const { id } = await params;
+  const changed = ok(await db().from("requests").update({ status: "cancelled", resolved_at: new Date().toISOString() }).eq("id", id).eq("factory_id", user.factoryId).in("status", ["open", "accepted"]).select("id"));
+  if (changed?.length) await logEvent("request_cancelled", user.id, { request_id: id });
 });

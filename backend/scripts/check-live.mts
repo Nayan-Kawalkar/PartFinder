@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import type { IdentifyResult, IncomingRequest, InventoryItem, PartRequest, SearchResult, Session } from "@/lib/types";
+import type { FactoryStats, IdentifyResult, ImportPreview, IncomingRequest, InventoryItem, Machine, PartRequest, SearchResult, Session, ShortageArea } from "@/lib/types";
 import { db, ok } from "../lib/supabase";
 
 // Tests the running backend with the real database: npm run dev, then npm run check:live in a second terminal.
@@ -28,7 +28,7 @@ async function call(path: string, method = "GET", body?: unknown, cookie = "") {
   const form = body instanceof FormData;
   const res = await fetch(`${API}/api${path}`, { method, headers: { cookie, ...(body && !form ? { "Content-Type": "application/json" } : {}) }, body: form ? body : body ? JSON.stringify(body) : undefined });
   const text = await res.text();
-  return { status: res.status, code: res.ok ? null : JSON.parse(text).error.code, json: <T,>() => JSON.parse(text) as T };
+  return { status: res.status, code: res.ok ? null : JSON.parse(text).error.code, json: <T,>() => JSON.parse(text) as T, text, type: res.headers.get("content-type") ?? "" };
 }
 
 const steps: [string, () => Promise<void>][] = [];
@@ -41,12 +41,21 @@ const factory = (name: string) => ({ ...place(19.1), name, contactName: "Asha", 
 const stock = { qty: 5, price: 200, condition: "new", minKeep: 0, availableToOthers: true };
 const send = (extra: object = {}) => engineer("/request", "POST", { partId: PART, allowSubstitutes: true, radiusM: 5000, breakdownStartedAt: new Date().toISOString(), ...extra });
 const offer = { price: 190, etaMinutes: 30, fulfilment: "deliver", addToStock: false };
+const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`../tests/fixtures/${name}`, import.meta.url)));
+/** A request that `shop` wins and the engineer receives. */
+async function delivered(shop: Person, extra: object = {}) {
+  const { requestId } = (await send(extra)).json<{ requestId: string }>();
+  assert.equal((await shop(`/request/${requestId}/accept`, "POST", offer)).json<{ won: boolean }>().won, true);
+  assert.equal((await engineer(`/request/${requestId}/received`, "POST")).status, 204);
+  return requestId;
+}
 
 step("nobody gets in without signing in", async () => {
-  for (const path of ["/me", "/factory", "/seller", "/machines", "/request", "/seller/requests", "/inventory?scope=seller", `/search?partId=${PART}`, "/search?q=6205", `/photo/${randomUUID()}`]) {
+  for (const path of ["/me", "/factory", "/seller", "/machines", "/request", "/seller/requests", "/inventory?scope=seller", `/search?partId=${PART}`, "/search?q=6205", `/photo/${randomUUID()}`, "/stats", "/stats/shortage", "/request/export", "/admin/shops", "/admin/stats"]) {
     assert.equal((await call(path)).status, 401, path);
   }
   assert.equal((await call("/request", "POST", {})).status, 401);
+  for (const path of ["/machines", "/inventory/import/photo", `/request/${randomUUID()}/rate`]) assert.equal((await call(path, "POST", {})).status, 401, path);
 });
 
 step("new people set up a factory or a shop, and nobody can become an admin", async () => {
@@ -145,6 +154,121 @@ step("a photo is read by the AI, kept private, and reaches the shops when the pa
   const asked = (await shopA("/seller/requests")).json<IncomingRequest[]>().find((r) => r.id === requestId)!;
   assert.equal(asked.photoUrl, first.photoUrl);
   assert.deepEqual([(await shopA(path)).status, (await rival(path)).status], [200, 404]);
+});
+
+step("machines are added, changed and deleted, only by their own factory, and requests remember them", async () => {
+  const input = { name: "Check press", model: "Windsor 100T", location: "Bay 1", partIds: [PART, "p-seal-35"] };
+  const { id } = (await engineer("/machines", "POST", input)).json<{ id: string }>();
+  assert.deepEqual((await engineer(`/machines/${id}`)).json<Machine>().parts.map((p) => p.id), [PART, "p-seal-35"]);
+  assert.equal((await rival(`/machines/${id}`)).status, 404);
+  assert.equal((await rival(`/machines/${id}`, "PATCH", input)).status, 404);
+  assert.equal((await rival(`/machines/${id}`, "DELETE")).status, 404);
+  assert.equal((await shopA("/machines", "POST", input)).code, "WRONG_SIDE");
+  assert.equal((await engineer("/machines", "POST", { ...input, partIds: ["no-such-part"] })).status, 400);
+  assert.equal((await engineer(`/machines/${id}`, "PATCH", { ...input, name: "Check press 2", partIds: ["p-seal-35", PART, PART] })).status, 204);
+  const changed = (await engineer(`/machines/${id}`)).json<Machine>();
+  assert.deepEqual([changed.name, changed.parts.map((p) => p.id)], ["Check press 2", ["p-seal-35", PART]]);
+  const requestId = await delivered(shopB, { machineId: id });
+  assert.equal((await engineer(`/request/${requestId}`)).json<PartRequest>().machineName, "Check press 2");
+  assert.equal((await engineer(`/machines/${id}`, "DELETE")).status, 204);
+  assert.equal((await engineer(`/machines/${id}`)).status, 404);
+  assert.equal((await engineer(`/request/${requestId}`)).json<PartRequest>().machineName, "Check press 2", "deleting a machine changed its old requests");
+});
+
+step("the second wave reaches a new shop after 10 minutes, once", async () => {
+  const { requestId } = (await send()).json<{ requestId: string }>();
+  const late = await person("Shop C");
+  await late("/profile", "POST", { role: "seller", seller: { ...place(19.105), name: "Check Shop C", type: "dealer" } });
+  assert.equal((await engineer(`/request/${requestId}`)).json<PartRequest>().responses.length, 2, "sent before 10 minutes");
+  const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+  ok(await db().from("requests").update({ created_at: ago(11), breakdown_started_at: ago(12) }).eq("id", requestId));
+  const after = (await engineer(`/request/${requestId}`)).json<PartRequest>();
+  assert.deepEqual(after.responses.filter((x) => x.wave === 2).map((x) => x.name), ["Check Shop C"]);
+  assert.equal((await engineer("/request")).json<PartRequest[]>().find((r) => r.id === requestId)!.responses.length, 3, "the second wave went out twice");
+  assert.ok((await late("/seller/requests")).json<IncomingRequest[]>().some((r) => r.id === requestId));
+  assert.equal((await late(`/request/${requestId}/accept`, "POST", offer)).json<{ won: boolean }>().won, true);
+});
+
+step("an Excel sheet is read, with the AI naming unclear columns, and a stock book photo is read too", async () => {
+  const sheet = (mapping?: string[]) => {
+    const form = new FormData();
+    form.set("file", new File([fixture("messy-stock.xlsx")], "stock.xlsx"));
+    form.set("scope", "seller");
+    if (mapping) form.set("mapping", JSON.stringify(mapping));
+    return shopB("/inventory/import/preview", "POST", form);
+  };
+  const mapped = (await sheet(["name", "brand", "qty", "price", "condition", "ignore"])).json<ImportPreview>();
+  assert.deepEqual([mapped.rows[0].part?.id, mapped.rows[0].qty, mapped.rows[0].price], [PART, 12, 180]);
+  const guessed = (await sheet()).json<ImportPreview>();
+  assert.equal(guessed.aiColumns, true, "the AI was not asked about the unclear headings");
+  assert.equal(guessed.mapping[2], "qty");
+
+  const form = new FormData();
+  form.set("image", new File([fixture("stock-book.jpg")], "page.jpg"));
+  form.set("scope", "seller");
+  const page = await shopB("/inventory/import/photo", "POST", form);
+  assert.equal(page.status, 200, page.text);
+  const read = page.json<ImportPreview>();
+  assert.equal(read.source, "photo");
+  const found = read.rows.find((r) => r.part?.id === PART);
+  assert.deepEqual([found?.qty, found?.price], [12, 180], JSON.stringify(read.rows.map((r) => [r.raw, r.qty, r.price])));
+  assert.ok(read.rows.some((r) => !r.part && /coupling/i.test(r.raw)), "the unknown line was dropped");
+});
+
+step("photo scans are limited to 10 a minute for each person", async () => {
+  const photo = readFileSync(new URL("../../frontend/public/test-photos/1-bearing-skf-6205.jpg", import.meta.url));
+  let refused = 0, tries = 0;
+  // 21 quick tries always put 11 in the same minute, even when the clock turns over halfway.
+  while (!refused && tries < 21) {
+    tries++;
+    const form = new FormData();
+    form.set("image", new File([new Uint8Array(photo)], "part.jpg"));
+    const r = await rival("/identify", "POST", form);
+    if (r.status === 429) refused = tries;
+    else assert.equal(r.status, 200, r.text);
+  }
+  assert.ok(refused >= 11, `refused at try ${refused}`);
+});
+
+step("a delivered request is rated once, and two wrong-part reports hide the shop", async () => {
+  const open = (await send()).json<{ requestId: string }>().requestId;
+  assert.equal((await engineer(`/request/${open}/rate`, "POST", { stars: 5, wrongPart: false })).code, "NOT_DELIVERED");
+  await engineer(`/request/${open}/cancel`, "POST");
+  const first = await delivered(shopA);
+  assert.equal((await rival(`/request/${first}/rate`, "POST", { stars: 1, wrongPart: true })).status, 404);
+  assert.equal((await engineer(`/request/${first}/rate`, "POST", { stars: 0, wrongPart: false })).status, 400);
+  assert.equal((await engineer(`/request/${first}/rate`, "POST", { stars: 2, wrongPart: true })).status, 204);
+  assert.equal((await engineer(`/request/${first}/rate`, "POST", { stars: 5, wrongPart: false })).code, "ALREADY_RATED");
+  assert.deepEqual((await engineer(`/request/${first}`)).json<PartRequest>().rating, { stars: 2, wrongPart: true });
+  const listed = (await engineer(`/search?partId=${PART}&radius=5000`)).json<SearchResult>().exact.find((s) => s.name === "Check Shop A");
+  assert.equal(listed?.rating, 2);
+  await engineer(`/request/${await delivered(shopA)}/rate`, "POST", { stars: 1, wrongPart: true });
+  const names = (await engineer(`/search?partId=${PART}&radius=5000`)).json<SearchResult>().exact.map((s) => s.name);
+  assert.ok(!names.includes("Check Shop A"), "a shop with two wrong-part reports is still listed");
+});
+
+step("stats, the shortage map and the CSV export show only what each person may see", async () => {
+  const stats = (await engineer("/stats")).json<FactoryStats>();
+  assert.ok(stats.requests >= 12 && stats.delivered >= 11, JSON.stringify(stats));
+  assert.equal((await shopA("/stats")).code, "WRONG_SIDE");
+  assert.equal((await call("/stats/shortage")).status, 401);
+  const map = (await shopB("/stats/shortage?days=1")).json<ShortageArea[]>();
+  const andheri = map.find((a) => a.area === "Andheri");
+  assert.ok(andheri && andheri.requests >= 12, JSON.stringify(andheri));
+  assert.ok(!JSON.stringify(map).includes("Check Works"), "the map named a factory");
+  assert.equal((await shopB("/stats/shortage?category=nonsense")).status, 400);
+  const csv = await engineer("/request/export");
+  assert.match(csv.type, /text\/csv/);
+  assert.ok(csv.text.includes("Check press 2") && csv.text.split("\r\n").length >= 13);
+  assert.equal((await rival("/request/export")).text.trim().split("\r\n").length, 1, "another factory's requests were exported");
+});
+
+step("only ADMIN_EMAILS reach the admin pages", async () => {
+  assert.equal((await engineer("/me")).json<Session>().admin, false);
+  for (const [path, method] of [["/admin/shops", "GET"], ["/admin/stats", "GET"], [`/admin/shops?id=${randomUUID()}`, "PATCH"]]) {
+    assert.equal((await shopA(path, method, method === "PATCH" ? { verified: true } : undefined)).code, "NOT_ADMIN", path);
+  }
+  assert.equal((await call("/admin/stats")).status, 401);
 });
 
 step("nonsense input is refused politely", async () => {

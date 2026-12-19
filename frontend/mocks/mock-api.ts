@@ -1,10 +1,13 @@
-import type { Api, Candidate, IdentifyResult, IncomingRequest, Part, PartRequest, SellerResponse, SellerStock, StockScope } from "@/lib/types";
-import { normalize, previewSheet } from "@/lib/stock-sheet";
-import { DEMO_FACTORY_ID, DEMO_SELLER_ID, MACHINES, PARTS } from "./data";
+import type { AdminShop, Api, Candidate, IdentifyResult, IncomingRequest, MachineInput, Part, PartRequest, SellerResponse, SellerStock, StockScope } from "@/lib/types";
+import { requestsCsv } from "@/lib/csv";
+import { factoryStats, groupShortage } from "@/lib/stats";
+import { normalize, previewLines, previewSheet } from "@/lib/stock-sheet";
+import { DEMO_FACTORY_ID, DEMO_SELLER_ID, PARTS, REGION_FACTORIES, REGION_HISTORY, REGISTER_LINES, SELLERS } from "./data";
 import { distanceM, iso, makeResponse, mutate, newId, read, sellers, signInDemo, startSession, type MockRequest, type StockRow } from "./db";
 import { checkSubstitute } from "./substitutes";
 
 const DAY = 86_400_000;
+const MIN = 60_000;
 const wait = (ms = 220) => new Promise((r) => setTimeout(r, ms));
 const partById = (id: string | null): Part | null => PARTS.find((p) => p.id === id) ?? null;
 const ownerOf = (scope: StockScope) => (scope === "seller" ? DEMO_SELLER_ID : DEMO_FACTORY_ID);
@@ -27,7 +30,7 @@ function stockFor(partId: string, radiusM: number): SellerStock[] {
       if (d > radiusM) return [];
       return [{
         sellerId: s.id, name: s.name, type: s.type, verified: s.verified, completedOrders: s.completedOrders, avgResponseMinutes: s.avgResponseMinutes,
-        area: s.area, distanceM: d, qty, price: i.price, condition: i.condition, lat: s.lat, lng: s.lng, phone: s.phone, updatedAt: i.updatedAt,
+        area: s.area, distanceM: d, qty, price: i.price, condition: i.condition, lat: s.lat, lng: s.lng, phone: s.phone, updatedAt: i.updatedAt, rating: s.rating,
       }];
     })
     .sort((a, b) => a.distanceM - b.distanceM || (a.price ?? Infinity) - (b.price ?? Infinity));
@@ -46,6 +49,37 @@ function likelyHolders(part: Part | null, radiusM: number, listed: Set<string>) 
   return sellers(db).filter((s) => !listed.has(s.id) && (!part || s.categories.includes(part.category)) && distanceM(factory, s) <= radiusM).sort(
     (a, b) => distanceM(factory, a) - distanceM(factory, b),
   );
+}
+
+type Db = ReturnType<typeof read>;
+
+/** Who gets an alert: shops listing the part, then substitutes, then nearby shops of that kind. At most 10 (BR-2). */
+function alertTargets(db: Db, part: Part | null, radiusM: number, allowSubstitutes: boolean, skip = new Set<string>(), over: Partial<SellerResponse> = {}) {
+  const targets = new Map<string, SellerResponse>();
+  const shops = sellers(db);
+  const add = (s: SellerStock, offeredPart: Part) => {
+    const shop = shops.find((x) => x.id === s.sellerId);
+    if (shop && !skip.has(s.sellerId) && !targets.has(s.sellerId)) targets.set(s.sellerId, makeResponse(shop, db.factory, { offeredPart, price: s.price, condition: s.condition, ...over }));
+  };
+  if (part) {
+    stockFor(part.id, radiusM).forEach((s) => add(s, part));
+    if (allowSubstitutes) substitutesFor(part, radiusM).forEach((x) => x.sellers.forEach((s) => add(s, x.part)));
+  }
+  likelyHolders(part, radiusM, new Set([...targets.keys(), ...skip])).forEach((s) => targets.set(s.id, makeResponse(s, db.factory, { kind: "ask", ...over })));
+  return [...targets.values()].slice(0, 10);
+}
+
+/** BR-16: after 10 minutes with no accept, up to 10 more shops. Checked when the factory looks, as on the server. */
+function sendDueWaves() {
+  const due = (r: MockRequest) => {
+    const age = Date.now() - Date.parse(r.createdAt);
+    return r.own && r.status === "open" && (r.waves ?? 1) === 1 && age >= 10 * MIN && age < 30 * MIN;
+  };
+  if (!read().requests.some(due)) return;
+  mutate((db) => db.requests.filter(due).forEach((r) => {
+    r.waves = 2;
+    r.responses.push(...alertTargets(db, r.part, r.radiusM, r.allowSubstitutes, new Set(r.responses.map((x) => x.sellerId)), { wave: 2 }));
+  }));
 }
 
 function candidate(id: string, confidence: number): Candidate {
@@ -147,9 +181,11 @@ export const mockApi: Api = {
 
   async listRequests(): Promise<PartRequest[]> {
     await wait(80);
+    sendDueWaves();
     return read().requests.filter((r) => r.own);
   },
   async getRequest(id) {
+    sendDueWaves();
     return must(read().requests.find((r) => r.id === id && r.own));
   },
   async createRequest(input) {
@@ -158,20 +194,10 @@ export const mockApi: Api = {
     if (open) return { requestId: open.id, notifiedSellers: open.responses.length, existing: true }; // BR-5
     const part = partById(input.partId);
     return mutate((db) => {
-      const targets = new Map<string, SellerResponse>();
-      const shops = sellers(db);
-      const add = (s: SellerStock, offeredPart: Part) => {
-        if (!targets.has(s.sellerId)) targets.set(s.sellerId, makeResponse(must(shops.find((x) => x.id === s.sellerId)), db.factory, { offeredPart, price: s.price, condition: s.condition }));
-      };
-      if (part) {
-        stockFor(part.id, input.radiusM).forEach((s) => add(s, part));
-        if (input.allowSubstitutes) substitutesFor(part, input.radiusM).forEach((x) => x.sellers.forEach((s) => add(s, x.part)));
-      }
-      likelyHolders(part, input.radiusM, new Set(targets.keys())).forEach((s) => targets.set(s.id, makeResponse(s, db.factory, { kind: "ask" })));
-      const responses = [...targets.values()].slice(0, 10); // BR-2
+      const responses = alertTargets(db, part, input.radiusM, input.allowSubstitutes);
       const request: MockRequest = {
         id: newId(), part, description: input.description ?? null, photoUrl: input.photoUrl ?? null, machineId: input.machineId ?? null,
-        machineName: MACHINES.find((m) => m.id === input.machineId)?.name ?? null, allowSubstitutes: input.allowSubstitutes, radiusM: input.radiusM,
+        machineName: db.machines.find((m) => m.id === input.machineId)?.name ?? null, allowSubstitutes: input.allowSubstitutes, radiusM: input.radiusM,
         status: "open", acceptedSellerId: null, breakdownStartedAt: input.breakdownStartedAt, createdAt: iso(), acceptedAt: null, resolvedAt: null,
         responses, factory: db.factory, own: true, simulate: true,
       };
@@ -193,7 +219,7 @@ export const mockApi: Api = {
   },
 
   async listMachines() {
-    return MACHINES.map(({ partIds, ...m }) => ({ ...m, parts: partIds.map((id) => must(partById(id))) }));
+    return read().machines.map(({ partIds, ...m }) => ({ ...m, parts: partIds.map((id) => must(partById(id))) }));
   },
   async getMachine(id) {
     return must((await mockApi.listMachines()).find((m) => m.id === id));
@@ -286,4 +312,94 @@ export const mockApi: Api = {
       db.seller = s;
     });
   },
+
+  async createMachine(input) {
+    await wait();
+    return mutate((db) => {
+      const id = newId();
+      db.machines.push({ id, ...cleanMachine(input) });
+      return { id };
+    });
+  },
+  async updateMachine(id, input) {
+    await wait();
+    mutate((db) => {
+      Object.assign(must(db.machines.find((m) => m.id === id)), cleanMachine(input));
+    });
+  },
+  async deleteMachine(id) {
+    mutate((db) => {
+      db.machines = db.machines.filter((m) => m.id !== id); // old requests keep the machine's name
+    });
+  },
+  async rateRequest(id, rating) {
+    await wait();
+    mutate((db) => {
+      const r = must(db.requests.find((x) => x.id === id && x.own));
+      if (r.status !== "delivered" || r.rating || !r.acceptedSellerId) throw new Error("This request cannot be rated");
+      r.rating = rating;
+      if (!rating.wrongPart) return;
+      const shop = (db.shops[r.acceptedSellerId] ??= {});
+      shop.flags = (shop.flags ?? 0) + 1;
+      if (shop.flags >= 2) shop.hidden = true;
+    });
+  },
+  async exportRequests() {
+    return new Blob([requestsCsv(read().requests.filter((r) => r.own))], { type: "text/csv;charset=utf-8" });
+  },
+  async previewImportPhoto(_photo, scope) {
+    await wait(2400);
+    return previewLines(REGISTER_LINES, scope === "factory" ? "used" : "new", PARTS);
+  },
+  async getStats() {
+    const db = read();
+    return factoryStats(db.requests.filter((r) => r.own), db.factory);
+  },
+  async getShortageMap({ days, category }) {
+    const db = read();
+    const since = Date.now() - days * DAY;
+    const rows = [
+      ...REGION_HISTORY.map(([f, partId, daysAgo]) => ({ ...REGION_FACTORIES[f], part: partById(partId), at: Date.now() - daysAgo * DAY })),
+      ...db.requests.filter((r) => r.own).map((r) => ({ ...db.factory, part: r.part, at: Date.parse(r.createdAt) })),
+    ];
+    return groupShortage(rows.flatMap((r) => {
+      const cat = r.part?.category ?? "other";
+      return r.at >= since && (!category || cat === category) ? [{ area: r.area, category: cat, requests: 1, lat: r.lat, lng: r.lng }] : [];
+    }));
+  },
+  async adminListShops() {
+    await wait(150);
+    const db = read();
+    return sellers(db, true)
+      .map((s): AdminShop => ({
+        id: s.id, name: s.name, type: s.type, area: s.area, phone: s.phone, verified: s.verified, hidden: s.hidden, wrongPartFlags: s.flags,
+        rating: s.rating, ratingCount: s.ratingCount, completedOrders: s.completedOrders, createdAt: new Date(db.seededAt).toISOString(),
+      }))
+      .sort((a, b) => Number(b.hidden) - Number(a.hidden) || Number(a.verified) - Number(b.verified) || a.name.localeCompare(b.name));
+  },
+  async adminUpdateShop(id, change) {
+    await wait();
+    mutate((db) => {
+      const shop = (db.shops[id] ??= {});
+      Object.assign(shop, change);
+      if (change.hidden === false) shop.flags = 0; // shown again: the old flags are dealt with
+    });
+  },
+  async adminStats() {
+    const db = read();
+    const since = Date.now() - 30 * DAY;
+    const recent = db.requests.filter((r) => Date.parse(r.createdAt) >= since);
+    const shops = sellers(db, true);
+    const waits = recent.flatMap((r) => (r.acceptedAt ? [(Date.parse(r.acceptedAt) - Date.parse(r.createdAt)) / MIN] : []));
+    return {
+      factories: 2 + REGION_FACTORIES.length, shops: SELLERS.length, unverifiedShops: shops.filter((s) => !s.verified).length, hiddenShops: shops.filter((s) => s.hidden).length,
+      requests: recent.length, delivered: recent.filter((r) => r.status === "delivered").length,
+      avgAcceptMinutes: waits.length ? Math.round(waits.reduce((a, b) => a + b, 0) / waits.length) : null,
+      events: [], // the demo keeps no event log
+    };
+  },
 };
+
+function cleanMachine(input: MachineInput) {
+  return { name: input.name.trim(), model: input.model.trim(), location: input.location.trim(), partIds: [...new Set(input.partIds)].filter((id) => partById(id)) };
+}

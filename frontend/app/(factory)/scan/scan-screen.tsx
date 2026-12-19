@@ -28,7 +28,7 @@ const SAMPLES: { id: Exclude<SampleId, "blurry">; category: Category; specs: Spe
 ];
 
 /** What went wrong, by the API's error code. */
-const PROBLEMS: Record<string, MessageKey> = { AI_BUSY: "scan.aiError", AI_LIMIT: "scan.aiLimit", AI_NOT_SET_UP: "scan.aiOff", BAD_IMAGE: "scan.badPhoto", IMAGE_TOO_LARGE: "scan.badPhoto" };
+const PROBLEMS: Record<string, MessageKey> = { AI_BUSY: "scan.aiError", AI_LIMIT: "scan.aiLimit", AI_NOT_SET_UP: "scan.aiOff", BAD_IMAGE: "scan.badPhoto", IMAGE_TOO_LARGE: "scan.badPhoto", TOO_FAST: "scan.tooFast" };
 const problem = (e: unknown) => t((e instanceof ApiError && PROBLEMS[e.code ?? ""]) || "scan.aiFailed");
 
 export function ScanScreen({ initialTab }: { initialTab: ScanTab }) {

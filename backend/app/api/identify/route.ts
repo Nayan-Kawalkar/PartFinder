@@ -1,7 +1,8 @@
 import { demoCatalogue, loadCatalogue } from "../../../ai/catalogue";
 import { AiError } from "../../../ai/errors";
 import { identifyPhoto, imageType, inMemory, MAX_BYTES } from "../../../ai/identify";
-import { inDatabase } from "../../../ai/memory";
+import { countPhoto, inDatabase } from "../../../ai/memory";
+import { logEvent } from "../../../lib/events";
 import { route } from "../../../lib/http";
 import { photoUrl } from "../../../lib/rows";
 import { currentUser, signedIn } from "../../../lib/session";
@@ -22,10 +23,13 @@ export const POST = route(async (request) => {
   const data = Buffer.from(await image.arrayBuffer());
   if (!user) return identifyPhoto(data, { load: demoCatalogue, memory: openMemory });
 
+  await countPhoto(user.id);
+  const started = Date.now();
   const result = await identifyPhoto(data, { load: loadCatalogue, memory: inDatabase });
   result.photoUrl = photoUrl(result.identifyId);
   const path = `${user.id}/${result.identifyId}`;
   ok(await db().storage.from("part-photos").upload(path, data, { contentType: imageType(data)! }));
   ok(await db().from("scans").insert({ id: result.identifyId, user_id: user.id, photo_path: path, result }));
+  await logEvent("identify_completed", user.id, { confidence: result.best.confidence, source: result.source, latency_ms: Date.now() - started, known_part: !!result.best.partId });
   return result;
 });

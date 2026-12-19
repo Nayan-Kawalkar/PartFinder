@@ -1,12 +1,14 @@
 "use client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { CircleAlert, CircleCheck, CircleHelp, FileSpreadsheet, Trash2, Upload } from "lucide-react";
+import { Camera, CircleAlert, CircleCheck, CircleHelp, FileSpreadsheet, Sparkles, Trash2, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, USE_MOCKS } from "@/lib/api";
+import { ApiError } from "@/lib/api-error";
 import { partTitle } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { t, type MessageKey } from "@/lib/i18n";
+import { compressPhoto } from "@/lib/photo";
 import type { ImportField, ImportPreview, ImportRow, MatchStatus, StockScope } from "@/lib/types";
 import { within } from "@/lib/validate";
 import { MESSY_CSV } from "@/mocks/data";
@@ -21,6 +23,15 @@ const STATUS: Record<MatchStatus, { icon: typeof CircleCheck; className: string 
   unknown: { icon: CircleHelp, className: "text-stop" },
 };
 const num = (s: string) => (within(s, 0, 1_000_000) ? Number(s) : null);
+/** The demo data has no Excel reader. The real backend reads .xlsx as well as CSV. */
+const SHEET = USE_MOCKS ? /\.csv$/i : /\.(csv|xlsx)$/i;
+const PHOTO_PROBLEMS: Record<string, MessageKey> = {
+  BAD_IMAGE: "import.photoUnread", NO_IMAGE: "import.photoUnread", IMAGE_TOO_LARGE: "import.photoUnread", AI_LIMIT: "import.photoLimit", TOO_FAST: "scan.tooFast",
+};
+const sheetProblem = (e: unknown) => t(e instanceof ApiError && e.code === "OLD_EXCEL" ? "import.oldExcel" : "import.error");
+const photoProblem = (e: unknown) => t((e instanceof ApiError && PHOTO_PROBLEMS[e.code ?? ""]) || "import.photoBusy");
+/** Larger than a part photo: the handwriting on a full page has to stay readable. */
+const asUpload = async (photo: File) => new File([await (await fetch(await compressPhoto(photo, 2000))).blob()], photo.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
 
 /** Upload any sheet, fix the column mapping, review every row, then import (I1). Nothing is saved before Import. */
 export function Importer({ scope, doneHref }: { scope: StockScope; doneHref: string }) {
@@ -30,14 +41,21 @@ export function Importer({ scope, doneHref }: { scope: StockScope; doneHref: str
   const [sheet, setSheet] = useState<ImportPreview | null>(null);
   const [rows, setRows] = useState<ImportRow[]>([]);
   const [matching, setMatching] = useState<number | null>(null);
+  const show = (p: ImportPreview) => {
+    setSheet(p);
+    setRows(p.rows);
+  };
   const preview = useMutation({
     mutationFn: (input: { file: File; mapping?: ImportField[] }) => api.previewImport(input.file, scope, input.mapping),
-    onSuccess: (p) => {
-      setSheet(p);
-      setRows(p.rows);
-    },
-    onError: () => toast(t("import.error"), "stop"),
+    onSuccess: show,
+    onError: (e) => toast(sheetProblem(e), "stop"),
   });
+  const reading = useMutation({
+    mutationFn: async (photo: File) => api.previewImportPhoto(await asUpload(photo), scope),
+    onSuccess: show,
+    onError: (e) => toast(photoProblem(e), "stop"),
+  });
+  const busy = preview.isPending || reading.isPending;
   const commit = useMutation({
     mutationFn: () => api.commitImport(scope, rows),
     onSuccess: () => {
@@ -49,7 +67,8 @@ export function Importer({ scope, doneHref }: { scope: StockScope; doneHref: str
   });
   const choose = (f?: File) => {
     if (!f) return;
-    if (!/\.csv$/i.test(f.name)) return toast(t("import.csvOnly"), "stop");
+    if (/\.xls$/i.test(f.name) && !USE_MOCKS) return toast(t("import.oldExcel"), "stop");
+    if (!SHEET.test(f.name)) return toast(t(USE_MOCKS ? "import.csvOnly" : "import.sheetOnly"), "stop");
     setFile(f);
     preview.mutate({ file: f });
   };
@@ -68,12 +87,12 @@ export function Importer({ scope, doneHref }: { scope: StockScope; doneHref: str
         >
           <FileSpreadsheet className={clsx("size-14 text-brand", preview.isPending && "animate-pulse")} strokeWidth={1.25} aria-hidden />
           <span role="status" className="display text-2xl">{preview.isPending ? t("import.reading") : t("import.choose")}</span>
-          <span className="text-muted">{t("import.formats")}</span>
+          <span className="text-muted">{t(USE_MOCKS ? "import.formats" : "import.formatsExcel")}</span>
           <input
             type="file"
-            accept=".csv"
+            accept={USE_MOCKS ? ".csv" : ".csv,.xlsx"}
             className="sr-only"
-            disabled={preview.isPending}
+            disabled={busy}
             onChange={(e) => {
               const f = e.target.files?.[0];
               e.target.value = "";
@@ -81,8 +100,29 @@ export function Importer({ scope, doneHref }: { scope: StockScope; doneHref: str
             }}
           />
         </label>
+        <label className="flex cursor-pointer items-center gap-4 rounded-card bg-surface p-4 hover:bg-brand-soft has-focus-visible:outline-3 has-focus-visible:outline-brand">
+          <Camera className={clsx("size-10 shrink-0 text-brand", reading.isPending && "animate-pulse")} strokeWidth={1.5} aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span role="status" className="block text-lg font-semibold">{reading.isPending ? t("import.photoReading") : t("import.photo")}</span>
+            <span className="block text-[0.9375rem] text-muted">{t("import.photoHint")}</span>
+          </span>
+          <input
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            disabled={busy}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) {
+                setFile(f);
+                reading.mutate(f);
+              }
+            }}
+          />
+        </label>
         {USE_MOCKS && (
-          <Button variant="outline" className="self-start" disabled={preview.isPending} onClick={() => choose(new File([MESSY_CSV], "stock-register.csv", { type: "text/csv" }))}>
+          <Button variant="outline" className="self-start" disabled={busy} onClick={() => choose(new File([MESSY_CSV], "stock-register.csv", { type: "text/csv" }))}>
             {t("import.sample")}
           </Button>
         )}
@@ -92,8 +132,11 @@ export function Importer({ scope, doneHref }: { scope: StockScope; doneHref: str
 
   return (
     <Page wide title={t("import.review")} intro={t("import.reviewIntro", { file: file?.name ?? "" })} back>
+      {sheet.source === "photo" && <p className="flex items-start gap-2 rounded-card bg-brand-soft p-4"><Sparkles className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />{t(USE_MOCKS ? "import.photoDemo" : "import.photoCheck")}</p>}
+      {sheet.source !== "photo" && (
       <section aria-labelledby="columns">
         <h2 id="columns" className="display mb-3 text-2xl">{t("import.columns")}</h2>
+        {sheet.aiColumns && <p className="-mt-1 mb-3 flex items-start gap-2 text-muted"><Sparkles className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />{t("import.aiColumns")}</p>}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {sheet.headers.map((h, i) => (
             <label key={i} className="flex items-center gap-3 rounded-card bg-surface p-3">
@@ -116,6 +159,7 @@ export function Importer({ scope, doneHref }: { scope: StockScope; doneHref: str
           ))}
         </div>
       </section>
+      )}
 
       <section aria-labelledby="rows" className={clsx("transition-opacity", preview.isPending && "opacity-50")}>
         <div className="mb-3 flex flex-wrap items-baseline gap-x-5 gap-y-1">
@@ -132,7 +176,7 @@ export function Importer({ scope, doneHref }: { scope: StockScope; doneHref: str
             return (
               <li key={i} className="relative grid gap-3 rounded-card bg-surface p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_15rem_3rem] lg:items-center">
                 <p className="min-w-0 pr-12 lg:pr-0">
-                  <span className="block text-sm text-muted">{t("import.yourSheet")}</span>
+                  <span className="block text-sm text-muted">{t(sheet.source === "photo" ? "import.yourPage" : "import.yourSheet")}</span>
                   <span className="[overflow-wrap:anywhere]">{r.raw}</span>
                 </p>
                 <div className="flex flex-wrap items-center gap-2">

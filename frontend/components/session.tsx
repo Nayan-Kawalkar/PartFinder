@@ -1,6 +1,6 @@
 "use client";
 import { useMutation } from "@tanstack/react-query";
-import { ArrowLeftRight, LogOut, Plus } from "lucide-react";
+import { ArrowLeftRight, LogOut, Plus, ShieldCheck } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { api } from "@/lib/api";
@@ -63,6 +63,7 @@ export function Account({ side }: { side: Side }) {
         <LinkButton variant="outline" href={has ? (other === "seller" ? "/dashboard" : "/") : `/welcome?as=${other}`}>
           {has ? <ArrowLeftRight className="size-5" aria-hidden /> : <Plus className="size-5" aria-hidden />}{t(`account.${has ? "open" : "add"}.${other}`)}
         </LinkButton>
+        {session.admin && <LinkButton variant="outline" href="/admin"><ShieldCheck className="size-5" aria-hidden />{t("admin.open")}</LinkButton>}
         <Button variant="outline" busy={signOut.isPending} onClick={() => signOut.mutate()}><LogOut className="size-5" aria-hidden />{t("account.signOut")}</Button>
       </div>
     </section>

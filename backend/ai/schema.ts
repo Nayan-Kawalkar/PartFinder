@@ -21,3 +21,19 @@ export const ReadingSchema = z.object({
 
 export type Reading = z.infer<typeof ReadingSchema>;
 export type ReadingCandidate = Reading["candidates"][number];
+
+/** What Gemini must return for a photo of a stock register page (I2). */
+export const RegisterSchema = z.object({
+  image_quality: z.enum(["good", "blurry", "too_dark", "no_stock_list"]),
+  rows: z.array(z.object({
+    text: z.string().describe("The item exactly as written: name, maker and part number"),
+    qty: z.number().nullable().describe("Number of pieces, or null if not written or not readable"),
+    price: z.number().nullable().describe("Price of one piece in rupees, without symbols, or null"),
+    condition: z.enum(["new", "used", "refurbished"]).nullable(),
+  })), // no .max(): Gemini refuses long array limits ("too many states"). ai/sheet.ts keeps the first 200.
+});
+export type RegisterReading = z.infer<typeof RegisterSchema>;
+
+export const COLUMN_FIELDS = ["name", "partNumber", "brand", "qty", "price", "condition", "ignore"] as const;
+/** What Gemini must return for the columns of a stock sheet (I1): one field per column, in order. */
+export const ColumnsSchema = z.object({ columns: z.array(z.enum(COLUMN_FIELDS)) });

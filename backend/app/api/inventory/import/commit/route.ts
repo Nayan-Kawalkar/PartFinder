@@ -1,5 +1,7 @@
+import { logEvent } from "../../../../../lib/events";
 import { body, route } from "../../../../../lib/http";
 import { ImportRows } from "../../../../../lib/schemas";
+import { signedIn } from "../../../../../lib/session";
 import { myShelf } from "../../../../../lib/stock";
 import { db, ok } from "../../../../../lib/supabase";
 
@@ -18,4 +20,5 @@ export const POST = route(async (request) => {
   };
   await save("part_id", (r) => r.part?.id);
   await save("free_text", (r) => (r.part ? undefined : r.raw.slice(0, 200)));
+  await logEvent("stock_imported", (await signedIn()).id, { scope, rows: rows.length, matched: rows.filter((r) => r.part).length });
 });

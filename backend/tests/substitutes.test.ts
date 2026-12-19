@@ -22,9 +22,9 @@ test("bearings: a lower load rating is a warning", async () => {
 });
 
 test("contactors: never another coil voltage, never a lower current", async () => {
-  assert.deepEqual((await idsFor("p-lc1d25")).sort(), ["p-3rt2026", "p-lc1d32"]);
-  assert.deepEqual(await idsFor("p-lc1d32"), []); // a 25 A contactor cannot replace a 32 A one
-  assert.deepEqual(await idsFor("p-lc1d25m7"), []); // the only 220 V coil
+  assert.deepEqual((await idsFor("p-lc1d25")).sort(), ["p-3rt2026", "p-3rt2027", "p-3rt2028", "p-lc1d32", "p-lc1d38"]); // 24 V DC, 25 A or more
+  assert.deepEqual((await idsFor("p-lc1d32")).sort(), ["p-3rt2027", "p-3rt2028", "p-lc1d38"]); // a 25 A contactor cannot replace a 32 A one
+  assert.deepEqual(await idsFor("p-lc1d25m7"), ["p-lc1d32m7"]); // the Siemens 230 V AC coil is another voltage
 });
 
 test("belts: same section, length within 1%", async () => {

@@ -8,6 +8,7 @@ const price = z.number().int().min(1).max(1_000_000);
 const PART_ID = z.string().min(1).max(80);
 export const uuid = z.guid();
 export const scope = z.enum(["seller", "factory"]);
+export const CATEGORY = z.enum(["ball_bearing", "v_belt", "contactor", "mcb", "proximity_sensor", "oil_seal"]);
 
 const place = {
   name, area: name, address: name,
@@ -34,6 +35,12 @@ export const Accept = z.object({ price, etaMinutes: z.union([15, 30, 60, 120].ma
 
 export const Stock = z.object({ qty, price: price.nullable(), condition: CONDITION, minKeep: qty, availableToOthers: z.boolean() });
 export const NewStock = Stock.extend({ scope, partId: PART_ID });
+const label = z.string().trim().min(1).max(80);
+/** The same part twice is kept once, in its first place. */
+export const MachineInput = z.object({ name, model: label, location: label, partIds: z.array(PART_ID).max(50).transform((ids) => [...new Set(ids)]) });
+export const Rating = z.object({ stars: z.number().int().min(1).max(5), wrongPart: z.boolean() });
+export const ShopChange = z.object({ verified: z.boolean().optional(), hidden: z.boolean().optional() }).refine((c) => c.verified !== undefined || c.hidden !== undefined, "Say what to change");
+
 export const ImportMapping = z.array(z.enum(["name", "partNumber", "brand", "qty", "price", "condition", "ignore"])).max(100);
 export const ImportRows = z.object({
   scope,
