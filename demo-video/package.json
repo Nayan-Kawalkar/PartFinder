@@ -1,0 +1,9 @@
+{
+  "name": "partfinder-demo-video",
+  "private": true,
+  "type": "module",
+  "description": "Records the PartFinder demo video for the jury: node record.mjs, then python build.py",
+  "dependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}
