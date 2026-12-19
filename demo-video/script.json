@@ -1,0 +1,94 @@
+{
+  "voice": "Microsoft David",
+  "scenes": [
+    {
+      "id": "01-title",
+      "view": "card",
+      "title": "PartFinder",
+      "sub": "Find the spare part nearby, in minutes",
+      "say": "This is PartFinder. When a machine breaks down, it finds the spare part nearby, in minutes."
+    },
+    {
+      "id": "02-problem",
+      "view": "card",
+      "title": "One failed part stops the line",
+      "sub": "Phoning dealer after dealer can take a day or more",
+      "say": "In Nagpur's industrial areas, one failed bearing can stop a whole production line. Every hour of downtime costs money, while the maintenance team phones dealer after dealer. Finding one small part can take a day or more."
+    },
+    {
+      "id": "03-google",
+      "view": "desktop",
+      "title": "Sign in with Google",
+      "sub": "New users choose factory or shop, then they are ready",
+      "say": "Factories and shops sign in with Google, in one tap. A new user just chooses factory or shop, and is ready in a minute."
+    },
+    {
+      "id": "04-breakdown",
+      "view": "phone",
+      "title": "The machine stops",
+      "sub": "A downtime meter starts counting the cost",
+      "say": "Two P M, at Orange City Plastics in Hingna M I D C. The injection moulding machine stops. The engineer taps Report breakdown, and a downtime meter starts counting the cost, at five thousand rupees an hour."
+    },
+    {
+      "id": "05-photo",
+      "view": "phone",
+      "title": "Take a photo of the old part",
+      "sub": "Gemini reads it in seconds",
+      "say": "No catalogue, no part number needed. The engineer takes a photo of the old bearing. Gemini A I reads the markings, and finds the exact part in a few seconds."
+    },
+    {
+      "id": "06-results",
+      "view": "phone",
+      "title": "Who has it nearby",
+      "sub": "Dealers, repair shops and other factories' spares",
+      "say": "PartFinder shows everyone nearby who has it, with price and distance. Safe substitutes from other brands are marked clearly, so nobody fits the wrong part by mistake."
+    },
+    {
+      "id": "07-send",
+      "view": "phone",
+      "title": "One tap: urgent request",
+      "sub": "Only to the sellers who have it",
+      "say": "One tap sends an urgent request, only to the closest sellers who have it."
+    },
+    {
+      "id": "08-telegram",
+      "view": "split",
+      "title": "Shops answer on Telegram",
+      "sub": "Accept, delivery time, price: done",
+      "say": "Each shop gets it on Telegram within seconds. Sharma Bearings taps Accept, picks a delivery time, checks the price, and the order is theirs. If two shops accept at the same moment, only one wins.",
+      "draft": {
+        "title": "Shops accept in seconds",
+        "sub": "Price and delivery time, from the dashboard",
+        "say": "The request reaches each shop within seconds. Sharma Bearings accepts with a delivery time and a price, and the order is theirs. If two shops accept at the same moment, only one wins."
+      }
+    },
+    {
+      "id": "09-accepted",
+      "view": "phone",
+      "title": "Accepted",
+      "sub": "The meter stops when the part arrives",
+      "say": "The engineer sees it at once: who is coming, the price, and when. When the part arrives, one tap stops the meter. PartFinder shows how much the quick fix saved, and the engineer rates the shop."
+    },
+    {
+      "id": "10-stock",
+      "view": "desktop",
+      "title": "Stock in minutes",
+      "sub": "Any Excel sheet, or a photo of the stock book",
+      "say": "Shops don't have to type their stock. They upload any Excel sheet, and A I works out the columns. Or they simply take a photo of a page in their paper stock book. Every line is matched to the catalogue, unclear ones are marked for a quick check, and nothing is saved until the shop presses Import."
+    },
+    {
+      "id": "11-insights",
+      "view": "desktop",
+      "title": "Know what to keep in stock",
+      "sub": "Downtime insights for factories, demand for shops",
+      "say": "Factories see where their downtime goes, and which spares are worth keeping. Shops see which parts are in demand nearby, so the right part is already on the shelf."
+    },
+    {
+      "id": "12-end",
+      "view": "card",
+      "title": "PartFinder",
+      "sub": "Running again in minutes, not days",
+      "say": "PartFinder. Built with Next J S, Supabase, Gemini, and Telegram. Running again in minutes, not days."
+    }
+  ]
+}

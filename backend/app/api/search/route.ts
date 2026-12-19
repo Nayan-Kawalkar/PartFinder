@@ -1,6 +1,7 @@
 import type { SearchResult } from "@/lib/types";
 import { loadCatalogue } from "../../../ai/catalogue";
 import { normalize } from "../../../ai/part-number";
+import { logEvent } from "../../../lib/events";
 import { route } from "../../../lib/http";
 import { radius } from "../../../lib/schemas";
 import { engineer, signedIn } from "../../../lib/session";
@@ -20,7 +21,7 @@ export const GET = route(async (request) => {
     await signedIn();
     return suggest(q.slice(0, 80));
   }
-  const { factoryId } = await engineer();
+  const { factoryId, id: userId } = await engineer();
   const radiusM = radius.parse(query.get("radius") ?? 5000);
   const [part, factory] = await Promise.all([partById(query.get("partId") ?? ""), factoryPlace(factoryId)]);
   const { exact, substitutes } = await findStock(part, factory, radiusM);
@@ -29,5 +30,6 @@ export const GET = route(async (request) => {
     part, exact, substitutes,
     askNearbyCount: (await shopsToAsk(part, factory, radiusM, listed)).length,
   };
+  await logEvent("search_completed", userId, { part_id: part.id, exact_count: exact.length, substitute_count: substitutes.length, radius: radiusM });
   return result;
 });

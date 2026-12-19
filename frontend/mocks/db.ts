@@ -1,4 +1,4 @@
-import { DEMO_FACTORY_ID, DEMO_SELLER_ID, FACTORY, INVENTORY, PARTS, SELLER_PROFILE, SELLERS, type MockSeller } from "./data";
+import { DEMO_FACTORY_ID, DEMO_SELLER_ID, FACTORY, INVENTORY, MACHINES, PARTS, SELLER_PROFILE, SELLERS, type MockSeller } from "./data";
 import type { Factory, IdentifyResult, PartRequest, SellerProfile, SellerResponse, Session, StockInput } from "@/lib/types";
 
 /** Browser-only fake database. Kept in localStorage so an engineer tab and a seller tab stay in sync. */
@@ -13,7 +13,12 @@ export interface MockRequest extends PartRequest {
   factory: Pick<Factory, "name" | "area" | "address" | "contactName" | "phone" | "lat" | "lng">;
   own: boolean; // sent by the demo factory
   simulate: boolean; // other sellers answer by themselves
+  waves?: number; // 2 once the second wave went out (BR-16)
 }
+export interface MachineRow { id: string; name: string; model: string; location: string; partIds: string[] }
+/** What an admin changed about a shop, and its wrong-part flags (J3). */
+interface ShopState { verified?: boolean; hidden?: boolean; flags?: number }
+export type Shop = MockSeller & { hidden: boolean; flags: number; rating: number | null; ratingCount: number };
 interface Db {
   seededAt: number;
   session?: (Session & { demo: boolean; expiresAt: number }) | null;
@@ -22,9 +27,11 @@ interface Db {
   inventory: StockRow[];
   requests: MockRequest[];
   identifies: IdentifyResult[];
+  machines: MachineRow[];
+  shops: Record<string, ShopState>;
 }
 
-const KEY = "pf-mock-db-v3"; // raise when the demo parts or stock change, so every browser gets the new ones
+const KEY = "pf-mock-db-v4"; // raise when the demo parts or stock change, so every browser gets the new ones
 const SELLER_OPEN = "pf-seller-open";
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -40,8 +47,21 @@ export function distanceM(a: { lat: number; lng: number }, b: { lat: number; lng
 }
 
 const NO_RECORD = { completedOrders: 0, avgResponseMinutes: null };
-/** Every shop, with the signed-in seller's own details in place of the seeded ones. A shop set up just now has no track record. */
-export const sellers = ({ seller }: Pick<Db, "seller">): MockSeller[] => SELLERS.map((s) => (s.id === DEMO_SELLER_ID ? { ...s, ...seller, ...(!seller.verified && NO_RECORD) } : s));
+/**
+ * Every shop, with the signed-in seller's own details in place of the seeded ones. A shop set up just now has no track record.
+ * The rating is the average of the factories' stars (J3). Two wrong-part flags hide a shop until an admin shows it again.
+ */
+export function sellers({ seller, shops, requests }: Pick<Db, "seller" | "shops" | "requests">, withHidden = false): Shop[] {
+  return SELLERS.map((base): Shop => {
+    const s = base.id === DEMO_SELLER_ID ? { ...base, ...seller, ...(!seller.verified && NO_RECORD) } : base;
+    const state = shops[s.id] ?? {};
+    const stars = requests.flatMap((r) => (r.acceptedSellerId === s.id && r.rating ? [r.rating.stars] : []));
+    return {
+      ...s, verified: state.verified ?? s.verified, hidden: state.hidden ?? false, flags: state.flags ?? 0, ratingCount: stars.length,
+      rating: stars.length ? Math.round((stars.reduce((a, b) => a + b, 0) / stars.length) * 10) / 10 : null,
+    };
+  }).filter((s) => withHidden || !s.hidden);
+}
 
 export function makeResponse(s: MockSeller, from: { lat: number; lng: number }, over: Partial<SellerResponse> = {}): SellerResponse {
   return {
@@ -53,13 +73,13 @@ export function makeResponse(s: MockSeller, from: { lat: number; lng: number }, 
 function seed(): Db {
   const byId = (id: string) => PARTS.find((p) => p.id === id)!;
   const sellerById = (id: string) => SELLERS.find((s) => s.id === id)!;
-  const past = (partId: string, sellerId: string, daysAgo: number, downMin: number, price: number, machineId: string, machineName: string): MockRequest => {
+  const past = (partId: string, sellerId: string, daysAgo: number, downMin: number, price: number, machineId: string, machineName: string, stars: number): MockRequest => {
     const start = daysAgo * 24 * HOUR;
     return {
       id: newId(), part: byId(partId), description: null, photoUrl: null, machineId, machineName, allowSubstitutes: true, radiusM: 5000, status: "delivered",
       acceptedSellerId: sellerId, breakdownStartedAt: iso(start), createdAt: iso(start - 3 * MIN), acceptedAt: iso(start - 8 * MIN), resolvedAt: iso(start - downMin * MIN),
       responses: [makeResponse(sellerById(sellerId), FACTORY, { status: "accepted", offeredPart: byId(partId), condition: "new", price, etaMinutes: 30, fulfilment: "deliver" })],
-      factory: FACTORY, own: true, simulate: false,
+      factory: FACTORY, own: true, simulate: false, rating: { stars, wrongPart: false },
     };
   };
   const other = { name: "Hingna Packaging (demo)", area: "Hingna MIDC", address: "Plot 00 (demo), Hingna MIDC", contactName: "Stores desk", phone: "+91 00000 00099", lat: 21.1105, lng: 78.9801 };
@@ -70,7 +90,8 @@ function seed(): Db {
     factory: other, own: false, simulate: false,
   });
   return {
-    seededAt: Date.now(), factory: FACTORY, seller: SELLER_PROFILE, identifies: [],
+    seededAt: Date.now(), factory: FACTORY, seller: SELLER_PROFILE, identifies: [], shops: {},
+    machines: MACHINES.map((m) => ({ ...m, partIds: [...m.partIds] })),
     inventory: INVENTORY.map(([owner, partId, qty, price, condition, hours, minKeep = 0]) => ({
       id: newId(), owner, partId, freeText: null, qty, price, condition, minKeep,
       availableToOthers: !(owner === DEMO_FACTORY_ID && partId === "p-lc1d25"), updatedAt: iso(hours * HOUR),
@@ -78,9 +99,9 @@ function seed(): Db {
     requests: [
       incoming("p-6206-skf", "listed", 4, 290),
       incoming("p-6203-skf", "ask", 9, null),
-      past("p-6206-skf", "s1", 3, 52, 290, "m2", "Granulator"),
-      past("p-mcb-c16", "s6", 11, 74, 1420, "m2", "Granulator"),
-      past("p-seal-35", "s1", 19, 41, 95, "m3", "Cooling tower pump"),
+      past("p-6206-skf", "s1", 3, 52, 290, "m2", "Granulator", 5),
+      past("p-mcb-c16", "s6", 11, 74, 1420, "m2", "Granulator", 4),
+      past("p-seal-35", "s1", 19, 41, 95, "m3", "Cooling tower pump", 5),
     ],
   };
 }
@@ -90,7 +111,7 @@ export function read(): Db {
   const db = raw ? (JSON.parse(raw) as Db) : null;
   // Reseed weekly so demo stock never ages past the 30-day cut-off.
   if (db && Date.now() - db.seededAt < 7 * 24 * HOUR) return db;
-  localStorage.removeItem("pf-mock-db-v2");
+  localStorage.removeItem("pf-mock-db-v3");
   const fresh: Db = { ...seed(), ...(db && { session: db.session, factory: db.factory, seller: db.seller }) };
   localStorage.setItem(KEY, JSON.stringify(fresh));
   return fresh;
@@ -124,7 +145,8 @@ export const startSession = (s: Session, demo = false) =>
 export function signInDemo() {
   const old = read().session;
   if (!old?.demo) mutate((db) => Object.assign(db, { factory: FACTORY, seller: SELLER_PROFILE }));
-  startSession({ name: "Demo account", email: null, factoryId: DEMO_FACTORY_ID, sellerId: DEMO_SELLER_ID }, true);
+  // An admin too, so the admin page can be shown with the demo data. With the real API only ADMIN_EMAILS are.
+  startSession({ name: "Demo account", email: null, factoryId: DEMO_FACTORY_ID, sellerId: DEMO_SELLER_ID, admin: true }, true);
 }
 
 export function subscribe(cb: () => void) {

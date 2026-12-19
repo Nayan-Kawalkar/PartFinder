@@ -1,14 +1,32 @@
 "use client";
-import { ChevronRight } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { BarChart3, ChevronRight, Download } from "lucide-react";
 import Link from "next/link";
 import { Page } from "@/components/shell";
-import { LoadError, Skeleton, Tag } from "@/components/ui";
+import { Button, LoadError, Skeleton, Tag, toast } from "@/components/ui";
+import { api } from "@/lib/api";
 import { day, duration, moneySaved, partTitle, rupees } from "@/lib/format";
 import { useFactory, useRequests } from "@/lib/hooks";
 import { t } from "@/lib/i18n";
 import type { PartRequest } from "@/lib/types";
 
 const downtime = (r: PartRequest) => Date.parse(r.resolvedAt ?? r.createdAt) - Date.parse(r.breakdownStartedAt);
+
+/** Every request as a CSV file for the maintenance records (J4). */
+function DownloadCsv() {
+  const save = useMutation({
+    mutationFn: api.exportRequests,
+    onSuccess: (blob) => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `partfinder-requests-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    },
+    onError: () => toast(t("ui.error"), "stop"),
+  });
+  return <Button variant="outline" busy={save.isPending} onClick={() => save.mutate()}><Download className="size-5" aria-hidden />{t("history.csv")}</Button>;
+}
 
 export default function HistoryPage() {
   const requests = useRequests();
@@ -22,7 +40,12 @@ export default function HistoryPage() {
   const past = requests.data.filter((r) => r.resolvedAt || r.status === "expired");
   const done = past.filter((r) => r.status === "delivered");
   return (
-    <Page title={t("history.title")}>
+    <Page title={t("history.title")} action={past.length > 0 && <DownloadCsv />}>
+      <Link href="/insights" className="flex items-center gap-3 rounded-card bg-surface p-4 hover:bg-brand-soft">
+        <BarChart3 className="size-6 shrink-0 text-brand" aria-hidden />
+        <span className="min-w-0 flex-1"><span className="block font-semibold">{t("insights.title")}</span><span className="block text-[0.9375rem] text-muted">{t("insights.link")}</span></span>
+        <ChevronRight className="shrink-0 text-muted" aria-hidden />
+      </Link>
       {done.length > 0 && (
         <dl className="grid grid-cols-2 gap-4">
           <div>

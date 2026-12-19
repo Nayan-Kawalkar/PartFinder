@@ -25,7 +25,7 @@ const live = USE_MOCKS ? false : 2000;
 
 export const useSession = () => useQuery({ queryKey: ["session"], queryFn: api.getSession });
 export const useFactory = () => useQuery({ queryKey: ["factory"], queryFn: api.getFactory });
-export const useSeller = () => useQuery({ queryKey: ["seller"], queryFn: api.getSeller });
+export const useSeller = (refetchInterval: number | false = false) => useQuery({ queryKey: ["seller"], queryFn: api.getSeller, refetchInterval });
 export const useMachines = () => useQuery({ queryKey: ["machines"], queryFn: api.listMachines });
 export const useRequests = () => useQuery({ queryKey: ["requests"], queryFn: api.listRequests, refetchInterval: live });
 export const useRequestLive = (id: string) => useQuery({ queryKey: ["request", id], queryFn: () => api.getRequest(id), refetchInterval: live });

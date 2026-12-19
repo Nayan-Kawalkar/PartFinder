@@ -1,6 +1,6 @@
 "use client";
 import clsx from "clsx";
-import { ArrowLeft, ArrowLeftRight, Boxes, Cog, Factory, History, House, Inbox, LogOut, PackageOpen, Store, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Boxes, Cog, Factory, History, House, Inbox, LogOut, PackageOpen, Store, TrendingUp, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
@@ -17,7 +17,8 @@ const NAV: Record<Side, Item[]> = {
     { href: "/history", key: "nav.history", icon: History }, { href: "/settings", key: "nav.factory", icon: Factory },
   ],
   seller: [
-    { href: "/dashboard", key: "nav.requests", icon: Inbox }, { href: "/dashboard/inventory", key: "nav.stock", icon: Boxes }, { href: "/dashboard/profile", key: "nav.shop", icon: Store },
+    { href: "/dashboard", key: "nav.requests", icon: Inbox }, { href: "/dashboard/inventory", key: "nav.stock", icon: Boxes }, { href: "/dashboard/demand", key: "nav.demand", icon: TrendingUp },
+    { href: "/dashboard/profile", key: "nav.shop", icon: Store },
   ],
 };
 /** Focused steps hide the tab bar on phones, so the main action owns the bottom of the screen. */

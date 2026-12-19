@@ -60,4 +60,27 @@ export const httpApi: Api = {
   commitImport: (scope, rows) => call("/inventory/import/commit", "POST", { scope, rows }),
   getSeller: () => call("/seller"), // (+)
   saveSeller: (s) => call("/seller", "PATCH", s), // (+)
+  connectTelegram: () => call("/seller/telegram", "POST"), // (+)
+  disconnectTelegram: () => call("/seller/telegram", "DELETE"), // (+)
+  createMachine: (input) => call("/machines", "POST", input), // (+)
+  updateMachine: (id, input) => call(`/machines/${id}`, "PATCH", input), // (+)
+  deleteMachine: (id) => call(`/machines/${id}`, "DELETE"), // (+)
+  rateRequest: (id, rating) => call(`/request/${id}/rate`, "POST", rating), // (+)
+  async exportRequests() { // (+)
+    const res = await fetch("/api/request/export");
+    if (res.status === 401) throw new SignedOutError();
+    if (!res.ok) throw new ApiError(null, `Request failed (${res.status})`);
+    return res.blob();
+  },
+  previewImportPhoto(photo, scope) { // (+)
+    const form = new FormData();
+    form.set("image", photo);
+    form.set("scope", scope);
+    return call("/inventory/import/photo", "POST", form);
+  },
+  getStats: () => call("/stats"), // (+)
+  getShortageMap: ({ days, category }) => call(`/stats/shortage?days=${days}${category ? `&category=${category}` : ""}`), // (+)
+  adminListShops: () => call("/admin/shops"), // (+)
+  adminUpdateShop: (id, change) => call(`/admin/shops?id=${id}`, "PATCH", change), // (+)
+  adminStats: () => call("/admin/stats"), // (+)
 };

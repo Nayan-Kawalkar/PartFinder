@@ -11,7 +11,7 @@ const belt = (id: string, brand: string, pn: string, section: string, length: nu
 const contactor = (id: string, brand: string, pn: string, amps: number, coil: string) =>
   part(id, "contactor", "Power contactor", brand, pn, { coil_voltage: coil, rated_current_a: amps, poles: 3, aux_contacts: "1NO+1NC" });
 
-export const PARTS: Part[] = [
+const BASE_PARTS: Part[] = [
   bearing("p-6205-skf", "SKF", "6205-2RS", 25, 52, 15, "2RS", 14.8),
   bearing("p-6205zz-fag", "FAG", "6205-ZZ", 25, 52, 15, "ZZ", 14.9),
   bearing("p-6205-ntn", "NTN", "6205LLU", 25, 52, 15, "2RS", 14.0),
@@ -36,6 +36,51 @@ export const PARTS: Part[] = [
   part("p-mcb-rogy-c16", "mcb", "Miniature circuit breaker", "ROGY", "JVM16-63 C16", { rated_current_a: 16, curve: "C", poles: 3, breaking_capacity_ka: 10 }),
 ];
 
+// The wider demo catalogue: standard sizes from the makers' size tables. Load ratings are typical values, for the demo only.
+// Bore, outer diameter and width in mm, and the dynamic load in kN.
+const SIZE: Record<string, [number, number, number, number]> = {
+  "6000": [10, 26, 8, 4.75], "6001": [12, 28, 8, 5.4], "6002": [15, 32, 9, 5.85], "6003": [17, 35, 10, 6.37], "6004": [20, 42, 12, 9.95], "6005": [25, 47, 12, 11.9],
+  "6200": [10, 30, 9, 5.4], "6201": [12, 32, 10, 7.28], "6202": [15, 35, 11, 8.06], "6203": [17, 40, 12, 9.95], "6204": [20, 47, 14, 13.5], "6205": [25, 52, 15, 14.8],
+  "6206": [30, 62, 16, 20.3], "6207": [35, 72, 17, 27], "6208": [40, 80, 18, 32.5], "6209": [45, 85, 19, 35.1], "6210": [50, 90, 20, 37.1],
+  "6300": [10, 35, 11, 8.52], "6301": [12, 37, 12, 9.75], "6302": [15, 42, 13, 11.9], "6303": [17, 47, 14, 14.3], "6304": [20, 52, 15, 16.8], "6305": [25, 62, 17, 23.4], "6306": [30, 72, 19, 29.6],
+};
+const sized = (id: string, brand: string, size: string, suffix: string, seal: string, load = 1) => {
+  const [d, D, w, c] = SIZE[size];
+  return bearing(id, brand, size + suffix, d, D, w, seal, Math.round(c * load * 10) / 10);
+};
+const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i));
+const inches = (n: number) => Math.round(n * 25.4);
+const mcb = (id: string, pn: string, poles: number, amps: number, curve = "C") =>
+  part(id, "mcb", "Miniature circuit breaker", "Schneider", pn, { rated_current_a: amps, curve, poles, breaking_capacity_ka: 10 });
+const prox = (id: string, pn: string, thread: string, range: number) =>
+  part(id, "proximity_sensor", "Inductive proximity sensor", "Omron", pn, { sensing_type: "Inductive", output: "NPN NO", supply_voltage: "12-24VDC", thread, sensing_range_mm: range });
+const seal = (shaft: number, bore: number, width: number) =>
+  part(`p-seal-${shaft}-${bore}`, "oil_seal", "Rotary shaft oil seal", "NOK", `TC-${shaft}-${bore}-${width}`, { shaft_dia_mm: shaft, bore_dia_mm: bore, width_mm: width });
+
+const MORE_PARTS: Part[] = [
+  ...range(6200, 6210).map((n) => sized(`p-${n}-skf`, "SKF", n, "-2RS", "2RS")),
+  ...range(6200, 6210).map((n) => sized(`p-${n}zz-fag`, "FAG", n, "-ZZ", "ZZ")),
+  ...range(6200, 6210).map((n) => sized(`p-${n}-ntn`, "NTN", n, "LLU", "2RS", 0.95)),
+  ...range(6300, 6306).map((n) => sized(`p-${n}-skf`, "SKF", n, "-2RS", "2RS")),
+  ...range(6000, 6005).map((n) => sized(`p-${n}-skf`, "SKF", n, "-2RS", "2RS")),
+  ...[36, 38, 40, 44, 46, 48, 50].map((n) => belt(`p-a${n}-fenner`, "Fenner", `A-${n}`, "A", inches(n))),
+  ...[44, 46, 48, 50, 54, 56, 60].map((n) => belt(`p-b${n}-fenner`, "Fenner", `B-${n}`, "B", inches(n))),
+  ...[50, 54, 56].map((n) => belt(`p-b${n}-pix`, "PIX", `B${n}`, "B", inches(n))),
+  ...[60, 75].map((n) => belt(`p-c${n}-fenner`, "Fenner", `C-${n}`, "C", inches(n))),
+  ...([[9, "09"], [12, "12"], [18, "18"], [38, "38"]] as const).map(([a, n]) => contactor(`p-lc1d${n}`, "Schneider", `LC1D${n}BD`, a, "24VDC")),
+  ...([[9, "09"], [12, "12"], [18, "18"], [32, "32"]] as const).map(([a, n]) => contactor(`p-lc1d${n}m7`, "Schneider", `LC1D${n}M7`, a, "220VAC")),
+  ...([[9, 3], [12, 4], [17, 5], [32, 7], [38, 8]] as const).map(([a, n]) => contactor(`p-3rt202${n}`, "Siemens", `3RT202${n}-1BB40`, a, "24VDC")),
+  contactor("p-3rt2026-ac", "Siemens", "3RT2026-1AP00", 25, "230VAC"),
+  ...([[1, 6], [1, 10], [1, 16], [1, 20], [1, 32], [3, 10], [3, 25], [3, 32], [3, 40]] as const).map(([poles, a]) =>
+    mcb(`p-mcb-${poles}p-c${a}`, `A9F74${poles}${String(a).padStart(2, "0")}`, poles, a)),
+  mcb("p-mcb-1p-b16", "A9F73116", 1, 16, "B"),
+  prox("p-prox-m8", "E2E-X1R5E1", "M8", 1.5), prox("p-prox-m18", "E2E-X10ME1", "M18", 10), prox("p-prox-m30", "E2E-X18ME1", "M30", 18),
+  seal(20, 35, 7), seal(25, 40, 7), seal(25, 47, 7), seal(30, 47, 7), seal(30, 52, 7), seal(40, 62, 8), seal(45, 62, 8), seal(50, 72, 8),
+];
+
+/** The first one wins when two have the same maker and number, so the original demo parts keep their ids. */
+export const PARTS: Part[] = [...BASE_PARTS, ...MORE_PARTS].filter((p, i, all) => all.findIndex((q) => q.brand === p.brand && q.partNumber === p.partNumber) === i);
+
 export interface MockSeller {
   id: string; name: string; type: SellerType; area: string; lat: number; lng: number; phone: string;
   verified: boolean; completedOrders: number; avgResponseMinutes: number | null; categories: Category[];
@@ -54,6 +99,16 @@ export const SELLERS: MockSeller[] = [
   seller(8, "Butibori Automation", "dealer", "Butibori MIDC", 20.932, 79.004, true, 19, 8, ["contactor", "proximity_sensor", "mcb"]),
   seller(9, "Wadi Belt Centre", "dealer", "Wadi", 21.1475, 79.002, false, 8, 12, ["v_belt", "ball_bearing"]),
   seller(10, "Mihan Tooling Stores", "factory", "MIHAN", 21.052, 79.05, true, 3, 15, ["ball_bearing", "proximity_sensor", "contactor"]),
+  seller(11, "Hingna Bearing Point", "dealer", "Hingna MIDC", 21.1188, 78.9969, true, 17, 5, ["ball_bearing", "oil_seal"]),
+  seller(12, "Wanadongri Electric Stores", "dealer", "Wanadongri", 21.0955, 78.9786, true, 26, 6, ["contactor", "mcb", "proximity_sensor"]),
+  seller(13, "Kalamna Power Transmission", "dealer", "Kalamna", 21.1645, 79.1255, true, 33, 8, ["v_belt", "ball_bearing"]),
+  seller(14, "Butibori Bearing Centre", "dealer", "Butibori MIDC", 20.9268, 78.9632, true, 21, 7, ["ball_bearing", "oil_seal", "v_belt"]),
+  seller(15, "MIDC Motor Works", "repair_shop", "Hingna MIDC", 21.1036, 79.0011, true, 9, 10, ["contactor", "ball_bearing", "mcb"]),
+  seller(16, "Wardha Road Switchgear", "dealer", "Wardha Road", 21.0805, 79.0698, false, 4, 14, ["mcb", "contactor"]),
+  seller(17, "Sitabuldi Seal House", "dealer", "Sitabuldi", 21.1436, 79.0822, true, 38, 6, ["oil_seal", "ball_bearing"]),
+  seller(18, "Kamptee Road Automation", "dealer", "Kamptee Road", 21.1832, 79.0927, true, 14, 9, ["proximity_sensor", "contactor"]),
+  seller(19, "Pratap Engineering Spares", "factory", "Hingna MIDC", 21.1129, 78.9842, true, 6, 13, ["ball_bearing", "v_belt", "contactor"]),
+  seller(20, "Itwari Belt and Hardware", "dealer", "Itwari", 21.1515, 79.1068, false, 3, 16, ["v_belt"]),
 ];
 
 /** The shop signed in on the seller side of the demo. */
@@ -76,12 +131,45 @@ export const INVENTORY: Row[] = [
   ["s9", "p-b52-fenner", 11, 360, "new", 6], ["s9", "p-b53-fenner", 5, 370, "new", 6], ["s9", "p-a42-fenner", 9, 260, "new", 6],
   ["s10", "p-prox-m12", 2, 1100, "used", 50],
   ["f1", "p-6204-skf", 6, 110, "new", 48, 2], ["f1", "p-lc1d25", 2, null, "used", 48, 2], ["f1", "p-a42-fenner", 3, 200, "new", 120, 1],
+  ["s7", "p-6300-skf", 25, 160, "new", 4], ["s7", "p-6301-skf", 20, 170, "new", 4], ["s7", "p-6302-skf", 18, 185, "new", 4], ["s7", "p-6303-skf", 16, 210, "new", 4],
+  ["s11", "p-6200-skf", 15, 95, "new", 3], ["s11", "p-6201-skf", 12, 105, "new", 3], ["s11", "p-6202-skf", 18, 115, "new", 3], ["s11", "p-6208-skf", 6, 520, "new", 3],
+  ["s11", "p-6209-skf", 4, 610, "new", 3], ["s11", "p-seal-25-40", 20, 60, "new", 3], ["s11", "p-seal-30-47", 14, 70, "new", 3],
+  ["s12", "p-lc1d09", 6, 1150, "new", 6], ["s12", "p-lc1d12", 5, 1290, "new", 6], ["s12", "p-lc1d18", 4, 1550, "new", 6], ["s12", "p-mcb-1p-c10", 20, 210, "new", 6],
+  ["s12", "p-mcb-1p-c16", 25, 220, "new", 6], ["s12", "p-mcb-1p-c32", 10, 260, "new", 6], ["s12", "p-prox-m18", 3, 1750, "new", 6],
+  ["s13", "p-a36-fenner", 10, 180, "new", 10], ["s13", "p-a40-fenner", 12, 200, "new", 10], ["s13", "p-b48-fenner", 8, 300, "new", 10], ["s13", "p-b56-fenner", 6, 380, "new", 10],
+  ["s13", "p-c60-fenner", 4, 620, "new", 10], ["s13", "p-6206zz-fag", 10, 250, "new", 10],
+  ["s14", "p-6305-skf", 8, 420, "new", 7], ["s14", "p-6306-skf", 6, 560, "new", 7], ["s14", "p-6208zz-fag", 9, 470, "new", 7], ["s14", "p-seal-40-62", 10, 110, "new", 7], ["s14", "p-b50-fenner", 7, 330, "new", 7],
+  ["s15", "p-3rt2025", 3, 2050, "new", 15], ["s15", "p-3rt2027", 2, 2900, "refurbished", 15], ["s15", "p-6204-ntn", 6, 140, "used", 15], ["s15", "p-mcb-3p-c25", 4, 1520, "new", 15],
+  ["s16", "p-mcb-3p-c32", 6, 1690, "new", 30], ["s16", "p-mcb-3p-c40", 4, 1890, "new", 30], ["s16", "p-mcb-1p-c20", 15, 230, "new", 30], ["s16", "p-lc1d38", 2, 3100, "new", 30],
+  ["s17", "p-seal-20-35", 30, 45, "new", 5], ["s17", "p-seal-45-62", 8, 130, "new", 5], ["s17", "p-seal-50-72", 6, 150, "new", 5], ["s17", "p-6003-skf", 20, 85, "new", 5], ["s17", "p-6004-skf", 18, 95, "new", 5],
+  ["s18", "p-prox-m8", 5, 1600, "new", 9], ["s18", "p-prox-m30", 2, 2600, "new", 9], ["s18", "p-3rt2024", 4, 1800, "new", 9], ["s18", "p-3rt2028", 2, 3300, "new", 9],
+  ["s19", "p-6210-skf", 2, 690, "used", 40, 1], ["s19", "p-b60-fenner", 2, null, "new", 40], ["s19", "p-lc1d32m7", 1, 1700, "used", 40],
+  ["s20", "p-a44-fenner", 10, 210, "new", 20], ["s20", "p-a46-fenner", 8, 215, "new", 20], ["s20", "p-a48-fenner", 9, 225, "new", 20], ["s20", "p-b50-pix", 6, 310, "new", 20],
+  ["s20", "p-b54-pix", 5, 330, "new", 20], ["s20", "p-b56-pix", 4, 345, "new", 20],
 ];
 
 export const MACHINES = [
   { id: "m1", name: "Injection moulding machine 2", model: "Windsor Sprint 180T", location: "Bay A, line 1", partIds: ["p-6205-skf", "p-b52-fenner", "p-lc1d25", "p-prox-m12", "p-seal-35"] },
   { id: "m2", name: "Granulator", model: "Scrap grinder 15 HP", location: "Bay C", partIds: ["p-6206-skf", "p-b52-fenner", "p-mcb-c16"] },
   { id: "m3", name: "Cooling tower pump", model: "Kirloskar 7.5 HP", location: "Utility yard", partIds: ["p-6204-skf", "p-seal-35", "p-lc1d25"] },
+  { id: "m4", name: "Air compressor", model: "15 HP screw compressor", location: "Compressor room", partIds: ["p-6306-skf", "p-b50-fenner", "p-lc1d32", "p-mcb-3p-c32"] },
+  { id: "m5", name: "Blow moulding machine", model: "5 litre, single station", location: "Bay B", partIds: ["p-6204-skf", "p-a42-fenner", "p-3rt2026", "p-prox-m18", "p-seal-30-47"] },
+  { id: "m6", name: "Conveyor line 3", model: "Belt conveyor 12 m", location: "Packing hall", partIds: ["p-6206-skf", "p-b52-fenner", "p-mcb-1p-c16", "p-prox-m8"] },
+];
+
+/** Four more demo factories elsewhere in Nagpur, with a month of requests, so the shortage map has something to show. */
+export const REGION_FACTORIES = [
+  { n: 3, name: "Butibori Steel Tubes (demo)", area: "Butibori MIDC", lat: 20.931, lng: 78.968 },
+  { n: 4, name: "Kalamna Food Packers (demo)", area: "Kalamna", lat: 21.166, lng: 79.121 },
+  { n: 5, name: "Wadi Textiles (demo)", area: "Wadi", lat: 21.142, lng: 78.995 },
+  { n: 6, name: "MIHAN Auto Components (demo)", area: "MIHAN", lat: 21.058, lng: 79.041 },
+];
+/** [factory in the list above, part, days ago]. No part = a part that is not in the catalogue. */
+export const REGION_HISTORY: [number, string | null, number][] = [
+  [0, "p-6305-skf", 2], [0, "p-6306-skf", 5], [0, "p-6205-skf", 8], [0, "p-seal-40-62", 12], [0, "p-6208zz-fag", 15], [0, "p-6305-skf", 21], [0, "p-b50-fenner", 26],
+  [1, "p-b52-fenner", 1], [1, "p-a42-fenner", 4], [1, "p-b56-fenner", 9], [1, "p-b52-fenner", 17], [1, "p-6206zz-fag", 23],
+  [2, "p-lc1d25", 3], [2, "p-mcb-1p-c16", 6], [2, "p-lc1d18", 11], [2, "p-3rt2026", 19], [2, null, 24],
+  [3, "p-prox-m18", 2], [3, "p-prox-m12", 7], [3, "p-prox-m8", 13], [3, "p-lc1d32", 18],
 ];
 
 export const FACTORY: Factory = {
@@ -96,6 +184,16 @@ export const SELLER_PROFILE: SellerProfile = {
 };
 
 /** A deliberately messy stock sheet, as in AI_ML.md section 7b. */
+/** What the demo "reads" from any photo of a stock register page. Only the real AI can look at the photo. */
+export const REGISTER_LINES: { text: string; qty: number | null; price: number | null; condition: Condition | null }[] = [
+  { text: "SKF 6205 2RS", qty: 8, price: 175, condition: null },
+  { text: "Bearing 6204 ZZ FAG", qty: 5, price: 120, condition: null },
+  { text: "Fenner B-52 belt", qty: 3, price: 340, condition: null },
+  { text: "LC1D25 BD contactor", qty: 2, price: 2050, condition: "used" },
+  { text: "Oil seal 35x52x7", qty: 12, price: 90, condition: null },
+  { text: "Coupling spider L-095", qty: 4, price: null, condition: null },
+];
+
 export const MESSY_CSV = `Maal ka naam,Make,Sankhya,Rate (Rs),Haalat,Remarks
 Bearing 62O5 2RS,SKF,baara,Rs. 180/-,naya,rack 2
 brg 6206-2rs,skf,4 nos,290,New,

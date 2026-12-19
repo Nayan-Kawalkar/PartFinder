@@ -1,7 +1,7 @@
 "use client";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Check, CheckCheck, Navigation, PackageCheck, X } from "lucide-react";
+import { Check, CheckCheck, Navigation, PackageCheck, Star, X } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Bearing } from "@/components/bearing";
@@ -132,10 +132,51 @@ function Reply({ s }: { s: SellerResponse }) {
       <span className={clsx("grid size-9 shrink-0 place-items-center rounded-full transition-colors", tone)}><Icon className="size-5" aria-hidden /></span>
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">{s.name}</span>
-        <span className="block text-[0.9375rem] text-muted">{km(s.distanceM)} · {s.kind === "ask" ? t("response.ask") : t("response.listed")}</span>
+        <span className="block text-[0.9375rem] text-muted">{km(s.distanceM)} · {s.kind === "ask" ? t("response.ask") : t("response.listed")}{s.wave === 2 && ` · ${t("response.wave2")}`}</span>
       </span>
       <span className="shrink-0 text-right text-[0.9375rem] font-semibold">{t(`response.${s.status}`)}</span>
     </li>
+  );
+}
+
+/** Once per delivered request (J3). Two wrong-part flags hide a shop until an admin checks it. */
+function RateSeller({ request: r }: { request: PartRequest }) {
+  const queries = useQueryClient();
+  const [stars, setStars] = useState(0);
+  const [wrongPart, setWrongPart] = useState(false);
+  const seller = r.responses.find((x) => x.sellerId === r.acceptedSellerId);
+  const send = useMutation({
+    mutationFn: () => api.rateRequest(r.id, { stars, wrongPart }),
+    onSuccess: () => queries.invalidateQueries({ queryKey: ["request", r.id] }),
+    onError: () => toast(t("ui.error"), "stop"),
+  });
+  if (!seller || r.rating === undefined) return null; // undefined: an older server without ratings
+  if (r.rating) {
+    return (
+      <p className="flex items-center gap-2 rounded-card bg-panel-2 p-4 text-panel-muted">
+        <Star className="size-5 fill-current text-urgent" aria-hidden />{t("rate.thanks", { seller: seller.name })}
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3 rounded-card bg-panel-2 p-4">
+      <fieldset>
+        <legend className="mb-1 font-semibold">{t("rate.title", { seller: seller.name })}</legend>
+        <div className="-ml-2 flex">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <label key={n} className="grid size-12 cursor-pointer place-items-center rounded-control has-focus-visible:outline-3 has-focus-visible:outline-white">
+              <input type="radio" name="stars" className="sr-only" checked={stars === n} onChange={() => setStars(n)} aria-label={t("rate.stars", { n })} />
+              <Star className={clsx("size-8 transition-colors", n <= stars ? "fill-current text-urgent" : "text-panel-muted")} aria-hidden />
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <label className="flex min-h-12 cursor-pointer items-center gap-3">
+        <input type="checkbox" checked={wrongPart} onChange={(e) => setWrongPart(e.target.checked)} className="size-5 accent-urgent" />
+        <span>{t("rate.wrongPart")}</span>
+      </label>
+      <Button variant="outline" disabled={!stars} busy={send.isPending} onClick={() => send.mutate()}>{t("rate.send")}</Button>
+    </div>
   );
 }
 
@@ -152,6 +193,7 @@ function Impact({ request: r, factory }: { request: PartRequest; factory: Factor
           <div><dt className="text-panel-muted">{t("impact.downtime")}</dt><dd className="display text-3xl">{duration(ms)}</dd></div>
           <div><dt className="text-panel-muted">{t("impact.lost")}</dt><dd className="display text-3xl">{rupees(moneyLost(ms, factory.downtimeCostPerHour))}</dd></div>
         </dl>
+        <RateSeller request={r} />
         <LinkButton href="/" variant="urgent" big full>{t("impact.home")}</LinkButton>
       </div>
     </div>

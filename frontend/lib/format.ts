@@ -4,12 +4,7 @@ import type { Part } from "./types";
 export const rupees = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 export const km = (m: number) => `${(m / 1000).toFixed(1)} km`;
 
-/** BR-8: elapsed hours x cost per hour, rounded to the nearest 10 rupees. */
-export const moneyLost = (ms: number, perHour: number) => Math.round(((ms / 3_600_000) * perHour) / 10) * 10;
-
-/** BR-9: never negative. */
-export const moneySaved = (ms: number, perHour: number, typicalHours: number) =>
-  Math.max(0, Math.round(((typicalHours - ms / 3_600_000) * perHour) / 10) * 10);
+export { moneyLost, moneySaved } from "./money";
 
 export function clock(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));

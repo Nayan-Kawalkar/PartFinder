@@ -34,6 +34,7 @@ export interface SellerStock {
   phone: string;
   updatedAt: string;
   callOnly?: boolean; // (+) a factory's own spares: phone them, they cannot receive an alert
+  rating?: number | null; // (+) average stars from factories (J3), null until rated
 }
 
 export interface Substitute {
@@ -91,6 +92,13 @@ export interface SellerResponse {
   etaMinutes: number | null;
   fulfilment: Fulfilment | null;
   updatedAt: string;
+  wave?: number; // (+) 2 = alerted in the second wave, 10 minutes later (BR-16)
+}
+
+/** What the factory said about the delivery (J3). */
+export interface RequestRating {
+  stars: number;
+  wrongPart: boolean;
 }
 
 export interface PartRequest {
@@ -109,6 +117,7 @@ export interface PartRequest {
   acceptedAt: string | null;
   resolvedAt: string | null;
   responses: SellerResponse[];
+  rating?: RequestRating | null; // (+)
 }
 
 export interface CreateRequestInput {
@@ -155,6 +164,14 @@ export interface Machine {
   parts: Part[];
 }
 
+/** Adding or changing a machine (F1). The parts keep this order. */
+export interface MachineInput {
+  name: string;
+  model: string;
+  location: string;
+  partIds: string[];
+}
+
 /** "seller" = the shop's stock. "factory" = the factory's own spares (Epic H). */
 export type StockScope = "seller" | "factory";
 
@@ -190,6 +207,8 @@ export interface ImportPreview {
   samples: string[]; // first value in each column, shown next to the mapping
   mapping: ImportField[]; // one per header
   rows: ImportRow[];
+  source?: "sheet" | "photo"; // (+) a photo of a stock register has no columns (I2)
+  aiColumns?: boolean; // (+) the AI suggested the column mapping
 }
 
 export interface Factory {
@@ -225,11 +244,59 @@ export interface Session {
   email: string | null;
   factoryId: string | null;
   sellerId: string | null;
+  admin?: boolean; // (+) may verify shops and see the totals (ADMIN_EMAILS in backend/.env.local)
 }
 
 export type NewProfile =
   | { role: "engineer"; factory: Factory }
   | { role: "seller"; seller: Omit<SellerProfile, "verified" | "telegramConnected"> };
+
+/** The factory's own numbers for the last `days` days (G2). */
+export interface FactoryStats {
+  days: number;
+  requests: number;
+  delivered: number;
+  expired: number;
+  avgAcceptMinutes: number | null;
+  avgDowntimeMinutes: number | null;
+  savedInr: number;
+}
+
+/** Requests from one industrial area, for the shortage map (G1). */
+export interface ShortageArea {
+  area: string;
+  lat: number;
+  lng: number;
+  requests: number;
+  categories: { category: Category | "other"; requests: number }[];
+}
+
+export interface AdminShop {
+  id: string;
+  name: string;
+  type: SellerType;
+  area: string;
+  phone: string;
+  verified: boolean;
+  hidden: boolean;
+  wrongPartFlags: number;
+  rating: number | null;
+  ratingCount: number;
+  completedOrders: number;
+  createdAt: string;
+}
+
+/** Totals for the pitch, last 30 days (APP_SPEC section 11). */
+export interface AdminStats {
+  factories: number;
+  shops: number;
+  unverifiedShops: number;
+  hiddenShops: number;
+  requests: number;
+  delivered: number;
+  avgAcceptMinutes: number | null;
+  events: { name: string; count: number }[];
+}
 
 export interface Api {
   /** Null when nobody is signed in. */
@@ -266,4 +333,20 @@ export interface Api {
   commitImport(scope: StockScope, rows: ImportRow[]): Promise<void>;
   getSeller(): Promise<SellerProfile>;
   saveSeller(s: SellerProfile): Promise<void>;
+  connectTelegram(): Promise<{ url: string | null }>; // (+) a one-time link to the bot (A4). Null in the demo, which connects at once
+  disconnectTelegram(): Promise<void>; // (+)
+  createMachine(input: MachineInput): Promise<{ id: string }>;
+  updateMachine(id: string, input: MachineInput): Promise<void>;
+  deleteMachine(id: string): Promise<void>;
+  /** Once per delivered request. */
+  rateRequest(id: string, rating: RequestRating): Promise<void>;
+  /** Every request of this factory as a CSV file (J4). */
+  exportRequests(): Promise<Blob>;
+  /** A photo of a stock register page, read into the same review table as a sheet (I2). */
+  previewImportPhoto(photo: File, scope: StockScope): Promise<ImportPreview>;
+  getStats(): Promise<FactoryStats>;
+  getShortageMap(input: { days: number; category: Category | null }): Promise<ShortageArea[]>;
+  adminListShops(): Promise<AdminShop[]>;
+  adminUpdateShop(id: string, change: { verified?: boolean; hidden?: boolean }): Promise<void>;
+  adminStats(): Promise<AdminStats>;
 }

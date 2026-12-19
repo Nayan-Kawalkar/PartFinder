@@ -1,4 +1,4 @@
-import type { Factory, IncomingRequest, InventoryItem, Machine, Part, PartRequest, RequestStatus, SellerProfile, SellerResponse, SellerStock } from "@/lib/types";
+import type { AdminShop, Factory, IncomingRequest, InventoryItem, Machine, Part, PartRequest, RequestRating, RequestStatus, SellerProfile, SellerResponse, SellerStock } from "@/lib/types";
 
 // Database rows (snake_case) to the types the app uses. The tables are in supabase/migrations.
 
@@ -16,21 +16,23 @@ export const fromFactory = (f: Factory): FactoryRow => ({
   downtime_cost_per_hour: f.downtimeCostPerHour, typical_wait_hours: f.typicalWaitHours,
 });
 
-export interface ShopRow extends PlaceRow { id: string; type: SellerProfile["type"]; verified: boolean }
+export interface ShopRow extends PlaceRow { id: string; type: SellerProfile["type"]; verified: boolean; telegram_chat_id?: number | null }
 export const toShop = (r: ShopRow): SellerProfile => ({
   name: r.name, type: r.type, area: r.area, address: r.address, phone: r.phone, lat: r.lat, lng: r.lng, verified: r.verified,
-  telegramConnected: false, // Telegram is not built yet
+  telegramConnected: r.telegram_chat_id != null, // the chat id itself never leaves the server
 });
 
 /** One row of the database function nearby_stock. */
 export interface StockRow extends Omit<ShopRow, "id" | "address"> {
   part_id: string; qty: number; price: number | null; condition: SellerStock["condition"]; updated_at: string; distance_m: number;
-  seller_id: string; factory_id: string | null; completed_orders: number; avg_response_minutes: number | null;
+  seller_id: string; factory_id: string | null; completed_orders: number; avg_response_minutes: number | null; rating: number | string | null;
 }
+/** Postgres numbers with decimals can arrive as text. */
+const decimal = (n: number | string | null) => (n === null ? null : Number(n));
 export const toStock = (r: StockRow): SellerStock => ({
   sellerId: r.seller_id, name: r.name, type: r.type, verified: r.verified, completedOrders: r.completed_orders, avgResponseMinutes: r.avg_response_minutes,
   area: r.area, distanceM: r.distance_m, qty: r.qty, price: r.price, condition: r.condition, lat: r.lat, lng: r.lng, phone: r.phone, updatedAt: r.updated_at,
-  callOnly: r.factory_id !== null,
+  callOnly: r.factory_id !== null, rating: decimal(r.rating),
 });
 
 export interface InventoryRow { id: string; part: PartRow | null; free_text: string | null; qty: number; price: number | null; condition: InventoryItem["condition"]; min_keep: number; available_to_others: boolean; updated_at: string }
@@ -41,21 +43,24 @@ export const toInventory = (r: InventoryRow): InventoryItem => ({
 
 interface AnswerRow {
   seller_id: string; kind: SellerResponse["kind"]; status: SellerResponse["status"]; offered: PartRow | null; condition: SellerResponse["condition"];
-  price: number | null; eta_minutes: number | null; fulfilment: SellerResponse["fulfilment"]; distance_m: number; updated_at: string;
+  price: number | null; eta_minutes: number | null; fulfilment: SellerResponse["fulfilment"]; distance_m: number; updated_at: string; wave: number;
 }
+interface RatingRow { stars: number; wrong_part: boolean }
 interface BaseRequestRow {
   id: string; status: RequestStatus; part: PartRow | null; description: string | null; photo_id: string | null;
   accepted_seller_id: string | null; breakdown_started_at: string; created_at: string;
 }
 export interface RequestRow extends BaseRequestRow {
   machine_id: string | null; machine: { name: string } | null; allow_substitutes: boolean; radius_m: number;
-  accepted_at: string | null; resolved_at: string | null; responses: (AnswerRow & { seller: ShopRow })[];
+  accepted_at: string | null; resolved_at: string | null; responses: (AnswerRow & { seller: ShopRow })[]; waves: number;
+  rating: RatingRow | RatingRow[] | null; // one-to-one, but older PostgREST versions send a list
 }
 export interface IncomingRow extends AnswerRow { request: BaseRequestRow & { factory: FactoryRow } }
 
 // Names the link to follow, because some tables are linked in more than one way.
 export const REQUEST = `*, part:parts!requests_part_id_fkey(*), machine:machines!requests_machine_id_fkey(name),
-  responses!responses_request_id_fkey(*, seller:sellers!responses_seller_id_fkey(*), offered:parts!responses_offered_part_id_fkey(*))`;
+  responses!responses_request_id_fkey(*, seller:sellers!responses_seller_id_fkey(*), offered:parts!responses_offered_part_id_fkey(*)),
+  rating:ratings!ratings_request_id_fkey(stars, wrong_part)`;
 export const INCOMING = `*, offered:parts!responses_offered_part_id_fkey(*),
   request:requests!responses_request_id_fkey(*, part:parts!requests_part_id_fkey(*), factory:factories!requests_factory_id_fkey(*))`;
 
@@ -68,6 +73,11 @@ const HALF_HOUR = 30 * 60_000;
 export const statusOf = (r: Pick<BaseRequestRow, "status" | "created_at">): RequestStatus =>
   r.status === "open" && Date.now() - Date.parse(r.created_at) >= HALF_HOUR ? "expired" : r.status;
 
+const toRating = (r: RequestRow["rating"]): RequestRating | null => {
+  const one = Array.isArray(r) ? r[0] : r;
+  return one ? { stars: one.stars, wrongPart: one.wrong_part } : null;
+};
+
 export const toRequest = (r: RequestRow): PartRequest => ({
   id: r.id, part: r.part && toPart(r.part), description: r.description, photoUrl: photoUrl(r.photo_id), machineId: r.machine_id, machineName: r.machine?.name ?? null,
   allowSubstitutes: r.allow_substitutes, radiusM: r.radius_m, status: statusOf(r), acceptedSellerId: r.accepted_seller_id,
@@ -76,9 +86,10 @@ export const toRequest = (r: RequestRow): PartRequest => ({
     .map((a): SellerResponse => ({
       sellerId: a.seller_id, name: a.seller.name, type: a.seller.type, area: a.seller.area, phone: a.seller.phone, lat: a.seller.lat, lng: a.seller.lng,
       distanceM: a.distance_m, kind: a.kind, status: a.status, offeredPart: a.offered && toPart(a.offered), condition: a.condition,
-      price: a.price, etaMinutes: a.eta_minutes, fulfilment: a.fulfilment, updatedAt: a.updated_at,
+      price: a.price, etaMinutes: a.eta_minutes, fulfilment: a.fulfilment, updatedAt: a.updated_at, wave: a.wave,
     }))
-    .sort((a, b) => Number(a.kind === "ask") - Number(b.kind === "ask") || a.distanceM - b.distanceM),
+    .sort((a, b) => (a.wave ?? 1) - (b.wave ?? 1) || Number(a.kind === "ask") - Number(b.kind === "ask") || a.distanceM - b.distanceM),
+  rating: toRating(r.rating),
 });
 
 export function toIncoming(a: IncomingRow): IncomingRequest {
@@ -102,3 +113,11 @@ export function toIncoming(a: IncomingRow): IncomingRequest {
 export interface MachineRow { id: string; name: string; model: string; location: string; machine_parts: { position: number; part: PartRow }[] }
 export const MACHINE = "id, name, model, location, machine_parts!machine_parts_machine_id_fkey(position, part:parts!machine_parts_part_id_fkey(*))";
 export const toMachine = ({ machine_parts, ...m }: MachineRow): Machine => ({ ...m, parts: machine_parts.sort((a, b) => a.position - b.position).map((p) => toPart(p.part)) });
+
+export interface AdminShopRow extends ShopRow {
+  hidden: boolean; wrong_part_flags: number; rating: number | string | null; rating_count: number; completed_orders: number; created_at: string;
+}
+export const toAdminShop = (r: AdminShopRow): AdminShop => ({
+  id: r.id, name: r.name, type: r.type, area: r.area, phone: r.phone, verified: r.verified, hidden: r.hidden, wrongPartFlags: r.wrong_part_flags,
+  rating: decimal(r.rating), ratingCount: r.rating_count, completedOrders: r.completed_orders, createdAt: r.created_at,
+});

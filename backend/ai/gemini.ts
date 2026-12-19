@@ -12,35 +12,46 @@ const BACKUP_AFTER_MS = 5_000;
 
 const statusOf = (e: unknown) => (typeof e === "object" && e !== null && "status" in e && typeof e.status === "number" ? e.status : null);
 
-async function once<T>(model: string, system: string, image: { data: Buffer; mimeType: string }, schema: z.ZodType<T>, apiKey: string, signal: AbortSignal): Promise<T> {
+type Input = { type: "image"; data: string; mime_type: string } | { type: "text"; text: string };
+
+async function once<T>(model: string, system: string, input: Input[], schema: z.ZodType<T>, apiKey: string, signal: AbortSignal, timeout: number): Promise<T> {
   const ai = new GoogleGenAI({ apiKey });
   const answer = await ai.interactions.create(
     {
       model,
       system_instruction: system,
-      input: [
-        { type: "image", data: image.data.toString("base64"), mime_type: image.mimeType },
-        { type: "text", text: "Identify the part in this photo." },
-      ],
+      input,
       response_format: { type: "text", mime_type: "application/json", schema: z.toJSONSchema(schema) as Record<string, unknown> },
       generation_config: { thinking_level: "low" },
       store: false, // do not keep the photo on Google's side for later retrieval
     },
-    { timeout: TIMEOUT_MS, maxRetries: 0, signal },
+    { timeout, maxRetries: 0, signal },
   );
   return schema.parse(JSON.parse(answer.output_text ?? ""));
 }
 
-/** Sends a photo to Gemini and returns checked JSON. */
-export async function askAboutPhoto<T>(system: string, image: { data: Buffer; mimeType: string }, schema: z.ZodType<T>, backupAfterMs = BACKUP_AFTER_MS): Promise<T> {
+interface Options {
+  /** After this long, ask the backup model too and use whichever answers first. */
+  backupAfterMs?: number;
+  timeoutMs?: number;
+}
+
+/** Sends a photo to Gemini and returns checked JSON. `question` says what to do with it. */
+export const askAboutPhoto = <T>(system: string, image: { data: Buffer; mimeType: string }, schema: z.ZodType<T>, backupAfterMs = BACKUP_AFTER_MS, question = "Identify the part in this photo.", timeoutMs = TIMEOUT_MS) =>
+  ask(system, [{ type: "image", data: image.data.toString("base64"), mime_type: image.mimeType }, { type: "text", text: question }], schema, { backupAfterMs, timeoutMs });
+
+/** Sends text to Gemini and returns checked JSON. */
+export const askAboutText = <T>(system: string, text: string, schema: z.ZodType<T>, options: Options = {}) => ask(system, [{ type: "text", text }], schema, options);
+
+async function ask<T>(system: string, input: Input[], schema: z.ZodType<T>, { backupAfterMs = BACKUP_AFTER_MS, timeoutMs = TIMEOUT_MS }: Options): Promise<T> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new AiError("AI_NOT_SET_UP", "GEMINI_API_KEY is missing");
   const stop = new AbortController();
 
-  const ask = async (model: string): Promise<T> => {
+  const one = async (model: string): Promise<T> => {
     const started = Date.now();
     try {
-      const result = await once(model, system, image, schema, apiKey, stop.signal);
+      const result = await once(model, system, input, schema, apiKey, stop.signal, timeoutMs);
       console.info(`[ai] ${model} ok ${Date.now() - started}ms`);
       return result;
     } catch (e) {
@@ -56,11 +67,11 @@ export async function askAboutPhoto<T>(system: string, image: { data: Buffer; mi
 
   let timer: NodeJS.Timeout | undefined;
   try {
-    const main = ask(MODEL);
+    const main = one(MODEL);
     const slow = new Promise<"slow">((resolve) => { timer = setTimeout(resolve, backupAfterMs, "slow"); });
     const first = await Promise.race([main.catch((e: unknown) => { if (e instanceof AiError) throw e; return "failed" as const; }), slow]);
     if (first !== "slow" && first !== "failed") return first as T;
-    return await Promise.any(first === "slow" ? [main, ask(BACKUP_MODEL)] : [ask(BACKUP_MODEL)]);
+    return await Promise.any(first === "slow" ? [main, one(BACKUP_MODEL)] : [one(BACKUP_MODEL)]);
   } catch (e) {
     // An AiError says what is wrong, such as a refused key. Anything else means nobody answered.
     const known = [e, ...(e instanceof AggregateError ? e.errors : [])].find((x) => x instanceof AiError);

@@ -46,10 +46,25 @@ Google may use free-tier photos to improve its products, so send demo photos onl
 2. `ai/match.ts` looks the number up in the `parts` table. Standard bearing and belt numbers are decoded by fixed rules, not by AI.
 3. The app only pre-selects a part if its number is really printed in the photo and fits one part. Otherwise the engineer chooses.
 
+## Stock sheets and stock book photos
+
+- `ai/sheet.ts` reads CSV and Excel `.xlsx` (with `read-excel-file`). The old `.xls` format is refused with `OLD_EXCEL`.
+- Columns are guessed by fixed rules first (`frontend/lib/stock-sheet.ts`). Only when they cannot find the item or the quantity is Gemini asked, with the headings and five rows. If Gemini fails, the guess is used and the person maps the columns.
+- A photo of a stock book page (`POST /api/inventory/import/photo`) is read by Gemini into the same review table. Nothing is saved until the person presses Import.
+- Every photo, part or page, counts against `AI_PER_MINUTE` per person and `AI_DAILY_LIMIT` for everyone.
+
+## Admin
+
+Put your Google email in `ADMIN_EMAILS`, sign in, and open `/admin` (also linked from the Account section). There you verify and hide shops, and see the totals and event counts of the last 30 days. Two wrong-part reports from factories hide a shop until an admin shows it again.
+
+## Telegram
+
+1. Create a bot with @BotFather and put its token in `TELEGRAM_BOT_TOKEN`. Put any long random text in `TELEGRAM_WEBHOOK_SECRET`, and the app's public address in `APP_URL`.
+2. **On this PC:** `npm run telegram:poll` passes Telegram's messages to the local backend. Add `--take-over` if a webhook is set.
+3. **Hosted:** set the same three values on the hosting, then run `npm run telegram:webhook` once. Telegram then calls `<APP_URL>/api/telegram` with the secret header. `npm run telegram:webhook -- --off` removes it.
+4. A shop connects from **Shop > Connect Telegram**: a one-time link that works for 15 minutes. Alerts, Accept, and stock by text or photo then work in the chat (`lib/telegram/`).
+5. `npm run dev:fake-telegram` runs the backend against a fake Telegram, which `npm run check:live` uses for its Telegram steps.
+
 ## Not built yet
 
-- Telegram. Shops see requests on their dashboard only, and `telegramConnected` is always false.
-- The second wave of alerts after 10 minutes (BR-16).
-- Adding machines, and checking shops (`sellers.verified`), in the app. For now, use the Supabase Table Editor.
-- Excel files and AI column matching for stock sheets. CSV works, with fixed rules.
 - Alerts to factories that only share spare stock. They show in search and can be phoned.
