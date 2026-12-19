@@ -57,7 +57,14 @@ Google may use free-tier photos to improve its products, so send demo photos onl
 
 Put your Google email in `ADMIN_EMAILS`, sign in, and open `/admin` (also linked from the Account section). There you verify and hide shops, and see the totals and event counts of the last 30 days. Two wrong-part reports from factories hide a shop until an admin shows it again.
 
+## Telegram
+
+1. Create a bot with @BotFather and put its token in `TELEGRAM_BOT_TOKEN`. Put any long random text in `TELEGRAM_WEBHOOK_SECRET`, and the app's public address in `APP_URL`.
+2. **On this PC:** `npm run telegram:poll` passes Telegram's messages to the local backend. Add `--take-over` if a webhook is set.
+3. **Hosted:** set the same three values on the hosting, then run `npm run telegram:webhook` once. Telegram then calls `<APP_URL>/api/telegram` with the secret header. `npm run telegram:webhook -- --off` removes it.
+4. A shop connects from **Shop > Connect Telegram**: a one-time link that works for 15 minutes. Alerts, Accept, and stock by text or photo then work in the chat (`lib/telegram/`).
+5. `npm run dev:fake-telegram` runs the backend against a fake Telegram, which `npm run check:live` uses for its Telegram steps.
+
 ## Not built yet
 
-- Telegram. Shops see requests on their dashboard only, and `telegramConnected` is always false.
 - Alerts to factories that only share spare stock. They show in search and can be phoned.

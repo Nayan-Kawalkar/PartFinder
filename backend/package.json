@@ -14,7 +14,10 @@
     "test": "node --import tsx --test \"tests/**/*.test.ts\"",
     "db:migrate": "node --env-file=.env.local --import tsx scripts/migrate.mts",
     "seed": "node --env-file=.env.local --import tsx scripts/seed.mts",
-    "check:live": "node --env-file=.env.local --import tsx scripts/check-live.mts"
+    "check:live": "node --env-file=.env.local --import tsx scripts/check-live.mts",
+    "dev:fake-telegram": "node scripts/dev-fake-telegram.mjs",
+    "telegram:poll": "node --env-file=.env.local --import tsx scripts/telegram-poll.mts",
+    "telegram:webhook": "node --env-file=.env.local --import tsx scripts/telegram-webhook.mts"
   },
   "dependencies": {
     "@google/genai": "^3.11.1",

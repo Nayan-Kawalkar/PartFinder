@@ -5,6 +5,7 @@ import { NewRequest } from "../../../lib/schemas";
 import { engineer } from "../../../lib/session";
 import { alertTargets, factoryPlace, partById } from "../../../lib/stock";
 import { db, ok } from "../../../lib/supabase";
+import { later, sendAlerts } from "../../../lib/telegram/alerts";
 import { sendDueWaves } from "../../../lib/waves";
 
 const list = async (factoryId: string) => {
@@ -39,6 +40,9 @@ export const POST = route(async (request) => {
       allow_substitutes: input.allowSubstitutes, radius_m: input.radiusM, breakdown_started_at: new Date(started).toISOString(),
     },
   }));
-  if (!result.existing) await logEvent("request_sent", user.id, { request_id: result.requestId, sellers_alerted: result.notifiedSellers, known_part: !!part });
+  if (!result.existing) {
+    await logEvent("request_sent", user.id, { request_id: result.requestId, sellers_alerted: result.notifiedSellers, known_part: !!part });
+    later(() => sendAlerts(result.requestId, 1)); // D2: shops with Telegram get the alert in seconds
+  }
   return result;
 });

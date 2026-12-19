@@ -181,3 +181,34 @@ test("the shortage map counts requests by area and part type", async () => {
   const belts = await db.query<{ category: string }>("select category from public.shortage_map(now() - interval '1 day', 'v_belt')");
   assert.deepEqual([...new Set(belts.rows.map((r) => r.category))], ["v_belt"]);
 });
+
+test("a Telegram link works once, only within 15 minutes, and a chat belongs to one shop", async () => {
+  const link = (code: string, seller: string, minutes = 15) =>
+    db.query("insert into public.telegram_links (code_hash, seller_id, expires_at) values ($1, $2, now() + make_interval(mins => $3))", [code, seller, minutes]);
+  const use = (code: string, chat: number) => one<string | null>("select public.use_telegram_link($1, $2)", [code, chat]);
+  const chatOf = (seller: string) => one<string | null>("select telegram_chat_id::text from public.sellers where id = $1", [seller]);
+
+  await link("h-near", near);
+  assert.equal(await use("h-near", 5001), near);
+  assert.equal(await chatOf(near), "5001");
+  assert.equal(await use("h-near", 5002), null, "a used code does not work again");
+  assert.equal(await chatOf(near), "5001");
+
+  await link("h-old", far, -1);
+  assert.equal(await use("h-old", 5003), null, "an expired code does not work");
+  assert.equal(await chatOf(far), null);
+
+  // The same phone links another shop: it leaves the first one, since a chat belongs to one shop.
+  await link("h-far", far);
+  assert.equal(await use("h-far", 5001), far);
+  assert.equal(await chatOf(far), "5001");
+  assert.equal(await chatOf(near), null);
+  assert.equal(await one("select count(*)::int from public.telegram_links where seller_id = $1", [far]), 0, "unused links of the shop are gone");
+  await db.query("update public.sellers set telegram_chat_id = null, telegram_since = null");
+});
+
+test("a Telegram update is handled once, even when Telegram sends it again", async () => {
+  assert.equal(await one("select public.first_telegram_update(77)"), true);
+  assert.equal(await one("select public.first_telegram_update(77)"), false);
+  assert.equal(await one("select public.first_telegram_update(78)"), true);
+});

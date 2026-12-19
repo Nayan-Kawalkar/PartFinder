@@ -1,4 +1,5 @@
 import { db } from "../../../lib/supabase";
+import { telegramMode } from "../../../lib/telegram/api";
 
 export const dynamic = "force-dynamic";
 
@@ -8,6 +9,6 @@ export async function GET() {
   const parts = await (async () => db().from("parts").select("id", { count: "exact" }).limit(1))().catch(() => null);
   return Response.json({
     ok: true, aiReady: Boolean(process.env.GEMINI_API_KEY),
-    databaseReady: typeof parts?.count === "number" && !parts.error, parts: parts?.count ?? 0, demoLogin: Boolean(process.env.DEMO_PASSWORD),
+    databaseReady: typeof parts?.count === "number" && !parts.error, parts: parts?.count ?? 0, demoLogin: Boolean(process.env.DEMO_PASSWORD), telegram: telegramMode(),
   });
 }

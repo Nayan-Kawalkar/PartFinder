@@ -2,6 +2,7 @@ import { logEvent } from "./events";
 import { toPart, type RequestRow } from "./rows";
 import { alertTargets, factoryPlace } from "./stock";
 import { db, ok } from "./supabase";
+import { later, sendAlerts } from "./telegram/alerts";
 
 const TEN_MINUTES = 10 * 60_000;
 const HALF_HOUR = 30 * 60_000;
@@ -26,6 +27,7 @@ export async function sendDueWaves(rows: RequestRow[], factoryId: string): Promi
     if (sent) {
       alerted = true;
       await logEvent("second_wave", null, { request_id: r.id, sellers_alerted: sent });
+      later(() => sendAlerts(r.id, 2));
     }
   }
   return alerted;

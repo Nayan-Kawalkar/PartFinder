@@ -333,6 +333,8 @@ export interface Api {
   commitImport(scope: StockScope, rows: ImportRow[]): Promise<void>;
   getSeller(): Promise<SellerProfile>;
   saveSeller(s: SellerProfile): Promise<void>;
+  connectTelegram(): Promise<{ url: string | null }>; // (+) a one-time link to the bot (A4). Null in the demo, which connects at once
+  disconnectTelegram(): Promise<void>; // (+)
   createMachine(input: MachineInput): Promise<{ id: string }>;
   updateMachine(id: string, input: MachineInput): Promise<void>;
   deleteMachine(id: string): Promise<void>;

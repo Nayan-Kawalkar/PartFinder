@@ -16,10 +16,10 @@ export const fromFactory = (f: Factory): FactoryRow => ({
   downtime_cost_per_hour: f.downtimeCostPerHour, typical_wait_hours: f.typicalWaitHours,
 });
 
-export interface ShopRow extends PlaceRow { id: string; type: SellerProfile["type"]; verified: boolean }
+export interface ShopRow extends PlaceRow { id: string; type: SellerProfile["type"]; verified: boolean; telegram_chat_id?: number | null }
 export const toShop = (r: ShopRow): SellerProfile => ({
   name: r.name, type: r.type, area: r.area, address: r.address, phone: r.phone, lat: r.lat, lng: r.lng, verified: r.verified,
-  telegramConnected: false, // Telegram is not built yet
+  telegramConnected: r.telegram_chat_id != null, // the chat id itself never leaves the server
 });
 
 /** One row of the database function nearby_stock. */

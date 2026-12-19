@@ -312,6 +312,15 @@ export const mockApi: Api = {
       db.seller = s;
     });
   },
+  async connectTelegram() {
+    await wait();
+    mutate((db) => { db.seller.telegramConnected = true; }); // the demo has no bot: it connects at once
+    return { url: null };
+  },
+  async disconnectTelegram() {
+    await wait();
+    mutate((db) => { db.seller.telegramConnected = false; });
+  },
 
   async createMachine(input) {
     await wait();
